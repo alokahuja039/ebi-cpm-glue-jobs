@@ -6,11 +6,11 @@ from awsglue.transforms import *
 
 
 class GetAndUploadMaster:
-    def __init__(self, glue_job:InitGlueJob, master_bucket: Dict, from_source: Dict):
+    def __init__(self, glue_job: InitGlueJob, master_bucket: Dict, from_source: Dict):
         self.master_bucket = master_bucket
         self.from_source = from_source
         self.glue_job = glue_job
-
+        self.log = self.glue_job.glue_context.get_logger()
 
     def get_data(self):
         node_number = uuid.uuid4()
@@ -25,12 +25,15 @@ class GetAndUploadMaster:
 
         elif self.from_source.get('paths'):
             amazon_node = self.glue_job.glue_context.create_dynamic_frame.from_options(format_options={},
-                                                                                         connection_type="s3",
-                                                                                         format=self.from_source['format'],
-                                                                                         connection_options={
-                                                                                             "paths": self.from_source['paths'],
-                                                                                             "recurse":self.from_source['recurse']},
-                                                                                         transformation_ctx=f"AmazonS3_node{node_number}")
+                                                                                       connection_type="s3",
+                                                                                       format=self.from_source[
+                                                                                           'format'],
+                                                                                       connection_options={
+                                                                                           "paths": self.from_source[
+                                                                                               'paths'],
+                                                                                           "recurse": self.from_source[
+                                                                                               'recurse']},
+                                                                                       transformation_ctx=f"AmazonS3_node{node_number}")
         else:
             raise AttributeError("Not valid origin sources or required params missing: {database or paths} ")
             #            push_down_predicate = "day>=10 and customer_id like '10%'",
@@ -38,32 +41,37 @@ class GetAndUploadMaster:
             #                "catalogPartitionPredicate": "year='2021' and month='06'"}
 
         return amazon_node
+
     def create_schema_map(self):
         mapping = []
         campos = self.glue_job.args['schema']['campos']
         for campo in campos:
             mapping.append((
-                campo['fieldName'],
-                campo['fieldType'],
-                campo.get['fieldRename'] if campo.get('fieldRename') else campo['fieldName'],
-                campo.get['updatedType'] if campo.get('updatedType') else campo['fieldType']
+                campo['fieldName'].lower(),
+                campo['fieldType'].lower(),
+                campo['fieldRename'].lower() if campo.get('fieldRename') else campo['fieldName'].lower(),
+                campo['updatedType'].lower() if campo.get('updatedType') else campo['fieldType'].lower()
             ))
         return mapping
 
     def mapping_process(self, frame, mapping=None):
         if mapping is None:
             mapping = self.create_schema_map()
-        return ApplyMapping.apply(frame=frame,
-                           mappings=mapping,
-                           transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
+        self.log.info(f"mapa: {mapping}")
+        return ApplyMapping.apply(frame=frame
+                                  ,
+
+                                  mappings=mapping,
+                                  transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
 
     def upload_data(self, frame):
         self.glue_job.glue_context.write_dynamic_frame.from_options(frame=frame,
-                                                     connection_type="s3", format="glueparquet",
-                                                     connection_options={
-                                                         "path": f"s3://ebi-pro-master-data/smp/{self.master_bucket['database']}/{self.from_source['table_name']}",
-                                                         "partitionKeys": self.glue_job.args['schema']['particion_master']},
-                                                     format_options={"compression": "snappy"},
-                                                     transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
+                                                                    connection_type="s3", format="glueparquet",
+                                                                    connection_options={
+                                                                        "path": f"s3://{self.master_bucket['bucket_name']}/{self.master_bucket['client_id']}/{self.master_bucket['database']}/{self.from_source['table_name']}",
+                                                                        "partitionKeys": self.glue_job.args['schema'][
+                                                                            'particion_master']},
+                                                                    format_options={"compression": "snappy"},
+                                                                    transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
 
 
