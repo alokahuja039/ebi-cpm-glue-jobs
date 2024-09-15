@@ -199,14 +199,6 @@ nh_ch_schema_jonned_node1726369194068 = ApplyMapping.apply(frame=Newhiresmissini
                                                                      ("nh_day", "string", "day", "string")],
                                                            transformation_ctx="nh_ch_schema_jonned_node1726369194068")
 
-# Script generated for node SQL Query
-SqlQuery4 = '''
-select * from myDataSource where employee_id is null
-'''
-SQLQuery_node1726375952402 = sparkSqlQuery(glueContext, query=SqlQuery4,
-                                           mapping={"myDataSource": TerminInmissings_node1726358212959},
-                                           transformation_ctx="SQLQuery_node1726375952402")
-
 # Script generated for node nh_miss_columns
 nh_miss_columns_node1726368799923 = MyTransform(glueContext, DynamicFrameCollection(
     {"nh_ch_schema_jonned_node1726369194068": nh_ch_schema_jonned_node1726369194068}, glueContext))
@@ -277,5 +269,20 @@ union_new_hires_andactive_node1726377088815 = sparkUnion(glueContext, unionType=
                                                          mapping={"source1": remove_rownum_node1726364208825,
                                                                   "source2": DropDuplicatesnh_node1726373714238},
                                                          transformation_ctx="union_new_hires_andactive_node1726377088815")
+
+# Script generated for node SQL Query
+SqlQuery4 = '''
+select * from myDataSource join new_active where employee_id is null
+'''
+SQLQuery_node1726375952402 = sparkSqlQuery(glueContext, query=SqlQuery4,
+                                           mapping={"myDataSource": TerminInmissings_node1726358212959,
+                                                    "new_active": union_new_hires_andactive_node1726377088815},
+                                           transformation_ctx="SQLQuery_node1726375952402")
+
+# Script generated for node AWS Glue Data Catalog
+AWSGlueDataCatalog_node1726377790217_df = SQLQuery_node1726375952402.toDF()
+AWSGlueDataCatalog_node1726377790217 = glueContext.write_data_frame.from_catalog(
+    frame=AWSGlueDataCatalog_node1726377790217_df, database="smp_workday_master", table_name="active_employee_history",
+    additional_options={})
 
 job.commit()
