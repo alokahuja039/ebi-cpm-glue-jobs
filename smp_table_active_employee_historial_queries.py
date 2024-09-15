@@ -1,6 +1,7 @@
 import sys
 from awsglue.transforms import *
 from awsglue.utils import getResolvedOptions
+from pyspark import SparkConf
 from pyspark.context import SparkContext
 from awsglue.context import GlueContext
 from awsglue.job import Job
@@ -15,26 +16,6 @@ import logging
 logger2 = logging.getLogger()
 logger2.setLevel(logging.DEBUG)
 
-
-# Script generated for node nh_miss_columns
-def MyTransform(glueContext, dfc, terminated=True) -> DynamicFrameCollection:
-    dfc_new = dfc.select(list(dfc.keys())[0]).toDF()
-    dfc_new = dfc_new.withColumn('termination_date', SqlFuncs.lit(None))
-    dfc_new = dfc_new.withColumn('tenure', SqlFuncs.lit(None))
-    dfc_new = dfc_new.withColumn('reason_for_leaving', SqlFuncs.lit(''))
-    if terminated:
-        dfc_new = dfc_new.withColumn('employment_status', SqlFuncs.lit('Terminated'))
-    else:
-        dfc_new = dfc_new.withColumn('facility', SqlFuncs.lit(''))
-        dfc_new = dfc_new.withColumn('supervisor', SqlFuncs.lit(''))
-
-        dfc_new = dfc_new.withColumn('position', SqlFuncs.lit(''))
-        dfc_new = dfc_new.withColumn('gender', SqlFuncs.lit(''))
-        dfc_new = dfc_new.withColumn('age', SqlFuncs.lit(None))
-        dfc_new = dfc_new.withColumn('race_ethnicity', SqlFuncs.lit(''))
-        dfc_new = dfc_new.withColumn('flsa_status', SqlFuncs.lit(''))
-    dfc_new_d = DynamicFrame.fromDF(dfc_new, glueContext, "datasource0")
-    return (DynamicFrameCollection({"CustomTransform0": dfc_new_d}, glueContext))
 
 
 def sparkSqlQuery(glueContext, query, mapping, transformation_ctx) -> DynamicFrame:
@@ -52,12 +33,20 @@ def sparkUnion(glueContext, unionType, mapping, transformation_ctx) -> DynamicFr
 
 
 args = getResolvedOptions(sys.argv, ['JOB_NAME'])
-sc = SparkContext()
+config = SparkConf()
+config.set("spark.sql.extensions","org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
+config.set("spark.sql.catalog.glue_catalog","org.apache.iceberg.spark.SparkCatalog")
+config.set("spark.sql.catalog.glue_catalog.catalog-impl","org.apache.iceberg.aws.glue.GlueCatalog")
+config.set("spark.sql.catalog.glue_catalog.io-impl","org.apache.iceberg.aws.s3.S3FileIO")
+config.set("spark.sql.catalog.glue_catalog.warehouse","file:///tmp/spark-warehouse")
+sc = SparkContext(conf=config)
 glueContext = GlueContext(sc)
 spark = glueContext.spark_session
 job = Job(glueContext)
 job.init(args['JOB_NAME'], args)
 logger = glueContext.get_logger()
+
+
 
 # Script generated for node New hires
 new_hires_table = glueContext.create_dynamic_frame.from_catalog(database="smp_workday_master",
@@ -74,9 +63,8 @@ active_employee_table = glueContext.create_dynamic_frame.from_catalog(database="
                                                                          table_name="active_employee",
                                                                          transformation_ctx="active_employee_table")
 
-active_employee_history_table = glueContext.create_dynamic_frame.from_catalog(database="smp_workday_master",
-                                                                         table_name="active_employee",
-                                                                         transformation_ctx="active_employee_history_table")
+active_employee_history_table_df = glueContext.create_data_frame.from_catalog(database="smp_workday_master", table_name="active_employee_history")
+active_employee_history_table = DynamicFrame.fromDF(active_employee_history_table_df, glueContext, "active_employee_history_table")
 
 # Script generated for node termin volun
 termination_voluntary_table = glueContext.create_dynamic_frame.from_catalog(database="smp_workday_master",
@@ -190,24 +178,34 @@ active_nh_union = sparkUnion(glueContext, unionType="ALL",
 
 
 # Script generated for node SQL Query
-SqlQuery4 = '''
-update active_nh_union 
-set active_nh_union.termination_date = terminations.termination_date, 
-active_nh_union.reason_for_leaving = terminations.reason_for_leaving 
-from active_nh_union 
-inner join terminations
-on active_nh_union.hire_date = terminations.hire_date and active_nh_union.employee_id = terminations.employee_id
-'''
-total_history_employee = sparkSqlQuery(glueContext, query=SqlQuery4,
-                                           mapping={"terminations": terminations_total_table,
-                                                    "active_nh_union": active_nh_union},
-                                           transformation_ctx="total_history_employee")
 
-glueContext.purge_s3_path("s3:ebi-pro-master-data/smp/data/workday/active_employee_history", options={}, transformation_ctx="")
-# Script generated for node AWS Glue Data Catalog
-AWSGlueDataCatalog_node1726377790217_df = total_history_employee.toDF()
-AWSGlueDataCatalog_node1726377790217 = glueContext.write_data_frame.from_catalog(
-    frame=AWSGlueDataCatalog_node1726377790217_df, database="smp_workday_master", table_name="active_employee_history",
-    additional_options={})
+active_nh_union.toDF().createOrReplaceTempView("input_table")
+SqlQuery4 = '''
+MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
+    USING input_table AS s 
+    ON t.employee_id= s.employee_id
+    and t.hire_date = s.hire_date
+    WHEN MATCHED 
+            THEN UPDATE SET 
+                t.termination_date = s.termination_date,
+                t.reason_for_leaving = s.reason_for_leaving
+    WHEN NOT MATCHED THEN INSERT * ;
+'''
+
+spark.sql(SqlQuery4)
+
+terminations_total_table.toDF().createOrReplaceTempView("terminations_total_table_view")
+SqlQuery4 = '''
+MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
+    USING terminations_total_table_view AS s 
+    ON t.employee_id= s.employee_id
+    and t.hire_date = s.hire_date
+    WHEN MATCHED 
+            THEN UPDATE SET 
+                t.termination_date = s.termination_date,
+                t.reason_for_leaving = s.reason_for_leaving
+'''
+
+spark.sql(SqlQuery4)
 
 job.commit()
