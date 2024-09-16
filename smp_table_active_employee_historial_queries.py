@@ -1,7 +1,7 @@
 import sys
 from awsglue.transforms import *
 from awsglue.utils import getResolvedOptions
-from pyspark import SparkConf
+from pyspark.conf import SparkConf
 from pyspark.context import SparkContext
 from awsglue.context import GlueContext
 from awsglue.job import Job
@@ -33,13 +33,14 @@ def sparkUnion(glueContext, unionType, mapping, transformation_ctx) -> DynamicFr
 
 
 args = getResolvedOptions(sys.argv, ['JOB_NAME'])
-config = SparkConf()
-config.set("spark.sql.extensions","org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
-config.set("spark.sql.catalog.glue_catalog","org.apache.iceberg.spark.SparkCatalog")
-config.set("spark.sql.catalog.glue_catalog.catalog-impl","org.apache.iceberg.aws.glue.GlueCatalog")
-config.set("spark.sql.catalog.glue_catalog.io-impl","org.apache.iceberg.aws.s3.S3FileIO")
-config.set("spark.sql.catalog.glue_catalog.warehouse","file:///tmp/spark-warehouse")
-sc = SparkContext(conf=config)
+#config = SparkConf()
+#config.set("spark.sql.extensions","org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
+#config.set("spark.sql.catalog.glue_catalog","org.apache.iceberg.spark.SparkCatalog")
+#config.set("spark.sql.catalog.glue_catalog.catalog-impl","org.apache.iceberg.aws.glue.GlueCatalog")
+#config.set("spark.sql.catalog.glue_catalog.io-impl","org.apache.iceberg.aws.s3.S3FileIO")
+#config.set("spark.sql.catalog.glue_catalog.warehouse","file:///tmp/spark-warehouse")
+#sc = SparkContext(conf=config)
+sc = SparkContext()
 glueContext = GlueContext(sc)
 spark = glueContext.spark_session
 job = Job(glueContext)
@@ -185,10 +186,6 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
     USING input_table AS s 
     ON t.employee_id= s.employee_id
     and t.hire_date = s.hire_date
-    WHEN MATCHED 
-            THEN UPDATE SET 
-                t.termination_date = s.termination_date,
-                t.reason_for_leaving = s.reason_for_leaving
     WHEN NOT MATCHED THEN INSERT * ;
 '''
 
@@ -209,3 +206,4 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
 spark.sql(SqlQuery4)
 
 job.commit()
+
