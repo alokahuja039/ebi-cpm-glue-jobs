@@ -52,23 +52,23 @@ for args in data:
         # prefix = f"data/{master_bucket['database']}/{athena['table_name']}/{prefix}/"
 
         # s3_res.Bucket(bucket).objects.filter(Prefix=prefix).delete()
-        #Borrado antes de subir data
+        # Borrado antes de subir data
         client = boto3.client('s3')
         bucket = master_bucket['bucket_name']
         paginator = client.get_paginator('list_objects_v2')
+        prefix = athena['additional_options'].replace(' and ', '/').replace(' ', '').replace("'", '')
+        prefix = f"{master_bucket['client_id']}/{master_bucket['database']}/{athena['table_name']}/{prefix}/"
+        logger.info(f"el prefix {prefix} y bucket {bucket}")
         pages = paginator.paginate(Bucket=bucket, Prefix=prefix)
         particulars = []
         for page in pages:
             if 'Contents' in page:
                 names = page['Contents']
                 for name in names:
-                    client.delete_object(Bucket=bucket, Key=name)
+                    client.delete_object(Bucket=bucket, Key=name['Key'])
         AmazonS3_node1725925062981 = master_controller.upload_data(ChangeSchema_node)
 
         # getting all the content/file inside the bucket.
-        prefix = athena['additional_options'].replace(' and ', '/').replace(' ', '').replace("'", '')
-        prefix = f"{master_bucket['client_id']}/{master_bucket['database']}/{athena['table_name']}/{prefix}/"
-        logger.info(f"el prefix {prefix} y bucket {bucket}")
         paginator = client.get_paginator('list_objects_v2')
         pages = paginator.paginate(Bucket=bucket, Prefix=prefix)
         particulars = []
