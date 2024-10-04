@@ -6,6 +6,9 @@ import json
 from common.mastering.mastering_process import GetAndUploadMaster
 from common.tools.init_job import InitGlueJob
 
+from common.tools.data_spark import SparkDataTransformation
+
+
 args = getResolvedOptions(sys.argv, ['JOB_NAME', 'configuration'])
 job_name = args['JOB_NAME']
 args['configuration'] = {'tables': [{
@@ -13,7 +16,7 @@ args['configuration'] = {'tables': [{
                     'connection_name': 'ebi-pro-smp-snowflake-connection', 'database': 'CONTINENTALDAIRY',
                     'query': "select * from   CONTINENTALDAIRY.ALCHEMY_CONTINENTALDAIRY_LIVE.DM_LP_REPORT"},
     'raw_bucket':{      "conn_id": "s3_services",
-            "bucket_name": "ebi-pro-master-data",
+            "bucket_name": "ebi-pro-raw-data",
             "client_id": "smp/data",
             "database": "alchemy",
             "scope": "smp/data/"}
@@ -26,6 +29,7 @@ args['JOB_NAME'] = job_name
 glue_job = InitGlueJob(args['JOB_NAME'], args)
 glue_context = glue_job.glue_context
 logger = glue_job.glue_context.get_logger()
+spark_data_t = SparkDataTransformation(glue_context)
 
 for table in args['tables']:
     origen_source = table['from_source']
@@ -38,6 +42,17 @@ for table in args['tables']:
                                                                                   'connection_name'],
                                                                               "sfDatabase": origen_source['database']},
         transformation_ctx=f"Snowflake_node_{origen_source['table_name']}")
+
+    SqlQuery1 = '''
+    select *,
+    	'2024' as year,
+    	'10' as month,
+    	'03' as day
+    	from table_origen
+    '''
+    table_with_partitions = spark_data_t.sparkSqlQuery(query=SqlQuery1,
+                                          mapping={"table_origen": Snowflake_node1727887076542},
+                                          transformation_ctx="active_employee_clean")
     client = boto3.client('s3')
     bucket = raw_bucket['bucket_name']
     paginator = client.get_paginator('list_objects_v2')
