@@ -12,6 +12,11 @@ from common.tools.data_spark import SparkDataTransformation
 args = getResolvedOptions(sys.argv, ['JOB_NAME', 'configuration'])
 job_name = args['JOB_NAME']
 args['configuration'] = {'tables': [{
+    'schema': {"particion_master": [
+        "year",
+        "month",
+        "day"
+    ]},
     'from_source': {'table_name':'DM_LP_REPORT','additional_options': "year='2024' and month='10' and day='02'", 'connection_type': 'snowflake',
                     'connection_name': 'ebi-pro-smp-snowflake-connection', 'database': 'CONTINENTALDAIRY',
                     'query': "select * from   CONTINENTALDAIRY.ALCHEMY_CONTINENTALDAIRY_LIVE.DM_LP_REPORT"},
@@ -34,6 +39,7 @@ spark_data_t = SparkDataTransformation(glue_context)
 for table in args['tables']:
     origen_source = table['from_source']
     raw_bucket = table['raw_bucket']
+    glue_job.args = table
     master_controller = GetAndUploadMaster(glue_job, raw_bucket, origen_source)
     Snowflake_node1727887076542 = glue_context.create_dynamic_frame.from_options(
         connection_type=origen_source['connection_type'], connection_options={"autopushdown": "on",
@@ -66,6 +72,6 @@ for table in args['tables']:
             names = page['Contents']
             for name in names:
                 client.delete_object(Bucket=bucket, Key=name['Key'])
-    AmazonS3_node1725925062981 = master_controller.upload_data(Snowflake_node1727887076542)
+    AmazonS3_node1725925062981 = master_controller.upload_data(table_with_partitions)
 
 glue_job.job.commit()
