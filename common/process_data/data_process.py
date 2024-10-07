@@ -41,7 +41,7 @@ class GetAndUploadData:
 
     def get_data(self):
         node_number = uuid.uuid4()
-        if self.from_source.get('database'):
+        if self.from_source.get('connection_type')=='athena':
             amazon_node = self.glue_job.glue_context.create_dynamic_frame.from_catalog(
                 database=self.from_source['database'],
                 table_name=self.from_source['table_name'],
@@ -50,7 +50,7 @@ class GetAndUploadData:
                 additional_options={
                     "catalogPartitionPredicate": self.from_source['additional_options']})
 
-        elif self.from_source.get('paths'):
+        elif self.from_source.get('connection_type')=='s3':
             amazon_node = self.glue_job.glue_context.create_dynamic_frame.from_options(format_options={},
                                                                                        connection_type="s3",
                                                                                        format=self.from_source[
@@ -61,7 +61,7 @@ class GetAndUploadData:
                                                                                            "recurse": self.from_source[
                                                                                                'recurse']},
                                                                                        transformation_ctx=f"AmazonS3_node{node_number}")
-        elif self.from_source.get('connection_type'):
+        elif self.from_source.get('connection_type')=='snowflake':
             amazon_node = self.glue_job.glue_context.create_dynamic_frame.from_options(
                 connection_type=self.from_source['connection_type'], connection_options={"autopushdown": "on",
                                                                                          "query": self.from_source[
