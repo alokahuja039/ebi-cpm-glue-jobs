@@ -13,12 +13,12 @@ from common.tools.data_spark import SparkDataTransformation
 args = getResolvedOptions(sys.argv, ['JOB_NAME', 'configuration'])
 job_name = args['JOB_NAME']
 args['configuration'] = {'tables': [{
-    'schema': {"particion_master": [
+    'schema': {"particion": [
         "year",
         "month",
         "day"
     ]},
-    'from_source': {'table_name':'DM_LP_REPORT','additional_options': "year='2024' and month='10' and day='02'", 'connection_type': 'snowflake',
+    'from_source': {'extraction_type':'full','table_name':'DM_LP_REPORT','additional_options': "year='2024' and month='10' and day='02'", 'connection_type': 'snowflake',
                     'connection_name': 'ebi-pro-smp-snowflake-connection', 'database': 'CONTINENTALDAIRY',
                     'query': "select * from   CONTINENTALDAIRY.ALCHEMY_CONTINENTALDAIRY_LIVE.DM_LP_REPORT"},
     'raw_bucket':{      "conn_id": "s3_services",
