@@ -1,14 +1,9 @@
 import sys
-from awsglue.transforms import *
 from awsglue.utils import getResolvedOptions
-from pyspark.conf import SparkConf
 from pyspark.context import SparkContext
 from awsglue.context import GlueContext
 from awsglue.job import Job
-from awsglue.dynamicframe import DynamicFrameCollection
-from awsglue.dynamicframe import DynamicFrame
 from awsglue import DynamicFrame
-from pyspark.sql import functions as SqlFuncs
 
 import logging
 
@@ -174,7 +169,7 @@ query_match_hire_termin = '''
 select active_nh_union.company,
 	active_nh_union.employee_id,
 	active_nh_union.hire_date,
-	active_nh_union.employment_status,
+	'Terminated' as employment_status,
 	active_nh_union.time_type,
 	active_nh_union.job_profile,
 	active_nh_union.fof_entity,
@@ -234,7 +229,8 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
     WHEN MATCHED 
             THEN UPDATE SET 
                 t.termination_date = s.termination_date,
-                t.reason_for_leaving = s.reason_for_leaving
+                t.reason_for_leaving = s.reason_for_leaving,
+                                t.employment_status = s.employment_status
 '''
 
 spark.sql(SqlQuery4)
