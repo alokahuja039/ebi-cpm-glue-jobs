@@ -57,7 +57,9 @@ for args in data:
         bucket = master_bucket['bucket_name']
         paginator = client.get_paginator('list_objects_v2')
         prefix = athena['additional_options'].replace(' and ', '/').replace(' ', '').replace("'", '')
-        prefix = f"{master_bucket['client_id']}/{master_bucket['database']}/{athena['table_name']}/{prefix}/"
+        if prefix != '':
+            prefix = f'{prefix}/'
+        prefix = f"{master_bucket['client_id']}/{master_bucket['database']}/{athena['table_name']}/{prefix}"
         logger.info(f"el prefix {prefix} y bucket {bucket}")
         pages = paginator.paginate(Bucket=bucket, Prefix=prefix)
         particulars = []
