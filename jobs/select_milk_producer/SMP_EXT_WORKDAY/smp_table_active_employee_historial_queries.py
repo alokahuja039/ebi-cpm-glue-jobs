@@ -92,6 +92,22 @@ active_employee_clean = sparkSqlQuery(glueContext, query=SqlQuery1,
                                       mapping={"active_employee_t": active_employee_table},
                                       transformation_ctx="active_employee_clean")
 
+active_employee_clean.toDF().createOrReplaceTempView("active_employee_clean_cc")
+SqlQueryUpdateCC = '''
+MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
+    USING active_employee_clean_cc AS s 
+    ON t.employee_id= s.employee_id
+    and t.hire_date = s.hire_date
+    WHEN MATCHED 
+            THEN UPDATE SET 
+                t.company = s.company,
+                t.cost_center = s.cost_center,
+                t.location = s.location
+'''
+
+spark.sql(SqlQueryUpdateCC)
+
+
 SqlQuery4 = '''
 select active_employee_clean.company,
 	active_employee_clean.employee_id,
@@ -230,7 +246,7 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
             THEN UPDATE SET 
                 t.termination_date = s.termination_date,
                 t.reason_for_leaving = s.reason_for_leaving,
-                                t.employment_status = s.employment_status
+                t.employment_status = s.employment_status
 '''
 
 spark.sql(SqlQuery4)
