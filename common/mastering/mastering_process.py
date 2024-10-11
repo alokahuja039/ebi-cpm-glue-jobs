@@ -1,8 +1,10 @@
 import uuid
 from typing import Dict
 
+from awsglue.transforms import ResolveChoice, ApplyMapping
+
 from common.tools.init_job import InitGlueJob
-from awsglue.transforms import *
+
 
 
 class GetAndUploadMaster:
@@ -57,10 +59,14 @@ class GetAndUploadMaster:
     def mapping_process(self, frame, mapping=None):
         if mapping is None:
             mapping = self.create_schema_map()
+        campos = self.glue_job.args['schema']['campos']
+        for campo in campos:
+            if campo.get('updatedType') == 'int':
+                campo['updatedType'].lower()
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'].lower(), "cast:double")])
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'].lower(), "cast:int")])
         self.log.info(f"mapa: {mapping}")
-        return ApplyMapping.apply(frame=frame
-                                  ,
-
+        return ApplyMapping.apply(frame=frame,
                                   mappings=mapping,
                                   transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
 
