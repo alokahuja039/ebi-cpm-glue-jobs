@@ -61,10 +61,10 @@ class GetAndUploadMaster:
             mapping = self.create_schema_map()
         campos = self.glue_job.args['schema']['campos']
         for campo in campos:
-            if campo.get('updatedType') == 'int':
-                campo['updatedType'].lower()
+            if campo.get('updatedType') and campo['updatedType'].lower() in ['bigint','int']:
                 frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'].lower(), "cast:double")])
                 frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'].lower(), "cast:int")])
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'].lower(), f"cast:{campo['fieldType'].lower()}")])
         self.log.info(f"mapa: {mapping}")
         return ApplyMapping.apply(frame=frame,
                                   mappings=mapping,
