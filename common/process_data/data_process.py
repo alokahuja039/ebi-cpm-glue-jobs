@@ -108,7 +108,7 @@ class GetAndUploadData:
                                                                     connection_options={
                                                                         "path": f"s3://{self.bucket_data['bucket_name']}/{self.bucket_data['client_id']}/{self.bucket_data['database']}/{self.from_source['table_name']}",
                                                                         "partitionKeys": self.glue_job.args['schema'][
-                                                                            'particion']},
+                                                                            'partition']},
                                                                     format_options={"compression": "snappy"},
                                                            transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
 

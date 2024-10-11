@@ -1,10 +1,7 @@
 import sys
 from datetime import datetime
-from pathlib import Path
-import boto3
 from awsglue.utils import getResolvedOptions
 import json
-from common.mastering.mastering_process import GetAndUploadMaster
 from common.process_data.data_process import GetAndUploadData
 from common.tools.init_job import InitGlueJob
 
@@ -33,6 +30,7 @@ for table in args['data']:
         month = date_now.strftime("%m")
         day = date_now.strftime("%d")
         partitions = f"year={year}/month={month}/day={day}"
+        origen_source['additional_options']=partitions
     prefix = origen_source['additional_options'].replace(' and ', '/').replace(' ', '').replace("'", '')
     prefix = f"{raw_bucket['client_id']}/{origen_source['database']}/{origen_source['table_name']}/{prefix}/"
     logger.info(f"el prefix {prefix} y bucket {bucket}")
