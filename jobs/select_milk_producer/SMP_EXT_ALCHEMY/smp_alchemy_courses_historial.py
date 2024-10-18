@@ -42,28 +42,104 @@ spark = glueContext.spark_session
 # Script generated for node dm_lp_report
 dm_lp_report = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
                                                              table_name="dm_lp_report",
-                                                              additional_options={"partitionPredicate": "year='2024' and month='10' and day='16'"},
+                                                             push_down_predicate="year='2024' and month='10' and day='17'",
                                                              transformation_ctx="dm_lp_report_table")
 
 # Script generated for node dm_parent_detail
 dm_parent_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
                                                                  table_name="dm_parent_detail",
-                                                                 additional_options={"partitionPredicate": "year='2024' and month='10' and day='16'"},
+                                                                 push_down_predicate="year='2024' and month='10' and day='17'",
                                                                  transformation_ctx="dm_parent_detail_table")
 
 # Script generated for node dm_student_detail
 dm_student_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
                                                                   table_name="dm_student_detail",
-                                                                  additional_options={"partitionPredicate": "year='2024' and month='10' and day='16'"},
+                                                                  push_down_predicate="year='2024' and month='10' and day='17'",
                                                                   transformation_ctx="dm_student_detail_table")
 
 courses_historical_table_df = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
                                                                             table_name="courses_historical",
                                                                             transformation_ctx="dm_student_detail_table")
-
+print("antes de query")
 # Script generated for node active_employee_clean
 SqlQuery1 = '''
-SELECT * FROM (select 
+SELECT 
+training_status,
+parent,
+activity_title,
+activity_code,
+activity_locale,
+external_id,
+facilitator_full_name,
+facilitator_last_name,
+facilitator_first_name,
+facilitator_uid,
+training_start_date,
+training_end_date,
+est_duration,
+session_duration_sec,
+user_score,
+passing_score,
+delivery_method,
+subscription_activation_date,
+subscription_cached_percent,
+subscription_cached_date,
+subscription_group_key,
+subscription_start_date,
+subscription_end_date,
+subscription_credit_date,
+subscription_status,
+subscription_type,
+goal_id,
+lp_goal_name,
+lp_php_class,
+lp_plan_type,
+lp_archived,
+lp_status,
+a.student_key,
+transcript_key,
+goal_key,
+subscription_key,
+course_req_key,
+course_type,
+credit_for_goal_key,
+course_key,
+a.parent_key,
+facilitator_student_key,
+r_change_date,
+studentid,
+user_id,
+position_title,
+date_of_hire,
+date_of_termination,
+user_worksite,
+user_groups,
+status_groups,
+pay_type_groups,
+time_type_groups,
+emp_type_groups,
+region_groups,
+sub_region_groups,
+div_groups,
+buss_unit_groups,
+dept_groups,
+job_code_groups,
+job_title_groups,
+job_class_groups,
+shift_groups,
+dynamic_groups,
+user_archived,
+user_validated,
+supervisor_full_name,
+pay_rate,
+supervisorid,
+supervisor_key,
+worksiteid,
+worksite_key,
+s.change_date as s_change_date,
+a.year,
+a.month,
+a.day FROM (select 
 training_status,
 parent,
 activity_title,
@@ -104,39 +180,9 @@ course_req_key,
 course_type,
 credit_for_goal_key,
 course_key,
-parent_key,
+r.parent_key,
 facilitator_student_key,
-change_date as r_change_date,
-studentid,
-user_id,
-position_title,
-date_of_hire,
-date_of_termination,
-user_worksite,
-user_groups,
-status_groups,
-pay_type_groups,
-time_type_groups,
-emp_type_groups,
-region_groups,
-sub_region_groups,
-div_groups,
-buss_unit_groups,
-dept_groups,
-job_code_groups,
-job_title_groups,
-job_class_groups,
-shift_groups,
-dynamic_groups,
-user_archived,
-user_validated,
-supervisor_full_name,
-pay_rate,
-supervisorid,
-supervisor_key,
-worksiteid,
-worksite_key,
-s.change_date as s_change_date,
+r.change_date as r_change_date,
 r.year,
 r.month,
 r.day
@@ -152,13 +198,21 @@ historical_data_today = sparkSqlQuery(glueContext, query=SqlQuery1,
                                                "dm_student_detail": dm_student_detail
                                                },
                                       transformation_ctx="kpi_table")
-year = historical_data_today.toDF().iloc[0]['year']
-month = historical_data_today.toDF().iloc[0]['month']
-day = historical_data_today.toDF().iloc[0]['day']
+
+print("despues de query")
+df_spark = historical_data_today.toDF()
+
+print(f"antes de year month day")
+year = df_spark.select("year").first()['year']
+month = df_spark.select("month").first()['month']
+day = df_spark.select("day").first()['day']
+
+print(f"los datos son: {year} {month} {day}")
 
 bucket_data = {"bucket_name": "ebi-pro-master-data", "client_id": "smp/data", "database": "alchemy"}
 
 origen_source = {"table_name": "courses_historical_updates"}
+glue_job.args['schema'] = {}
 glue_job.args['schema']['partition'] = [
     "year",
     "month",
@@ -169,13 +223,14 @@ glue_job.args['schema']['partition'] = [
 client = boto3.client('s3')
 paginator = client.get_paginator('list_objects_v2')
 prefix=f"{bucket_data['client_id']}/{bucket_data['database']}/{origen_source['table_name']}/year={year}/month={month}/day={day}/"
+print(f"el prefix n: {prefix}")
 pages = paginator.paginate(Bucket=bucket_data['bucket_name'], Prefix=prefix)
-is_empty=True
+is_empty = True
 for page in pages:
     if 'Contents' in page:
-        is_empty=False
+        is_empty = False
         break
-
+print(f"el empty n: {is_empty}")
 if not is_empty:
     raise Exception(f"The {prefix} is not empty please remove files and try again")
 
@@ -222,14 +277,15 @@ data_union_update = sparkUnion(glueContext, unionType="DISTINCT", mapping={"sour
                                transformation_ctx="data_union_update")
 
 data_process_obj = GetAndUploadData(glue_job, bucket_data, origen_source)
-
+data_union_update = data_union_update.coalesce(1)
 data_process_obj.upload_data(data_union_update)
 
-
+print(f"despues de raise: {is_empty}")
 origen_source = {"table_name": "courses_historical"}
 data_process_obj = GetAndUploadData(glue_job, bucket_data, origen_source)
-
-GetAndUploadData.delete_info_s3("ebi-pro-master-data", "/smp/data/alchemy/courses_historical")
-
+print(f"despues de upload")
+GetAndUploadData.delete_info_s3("ebi-pro-master-data", "smp/data/alchemy/courses_historical")
+print(f"despues de delete")
 data_process_obj.upload_data(historical_data_today)
+print(f"despues de today info")
 glue_job.job.commit()
