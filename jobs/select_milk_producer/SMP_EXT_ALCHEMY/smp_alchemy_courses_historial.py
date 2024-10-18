@@ -57,7 +57,7 @@ dm_student_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_
                                                                   push_down_predicate="year='2024' and month='10' and day='17'",
                                                                   transformation_ctx="dm_student_detail_table")
 
-courses_historical_table_df = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
+courses_historical_table_df = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_master",
                                                                             table_name="courses_historical",
                                                                             transformation_ctx="dm_student_detail_table")
 print("antes de query")
@@ -277,6 +277,7 @@ data_union_update = sparkUnion(glueContext, unionType="DISTINCT", mapping={"sour
                                transformation_ctx="data_union_update")
 
 data_process_obj = GetAndUploadData(glue_job, bucket_data, origen_source)
+
 data_union_update = data_union_update.coalesce(1)
 data_process_obj.upload_data(data_union_update)
 
