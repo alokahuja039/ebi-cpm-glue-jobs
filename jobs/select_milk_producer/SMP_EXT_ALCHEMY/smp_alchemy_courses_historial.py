@@ -63,7 +63,7 @@ courses_historical_table_df = glueContext.create_dynamic_frame.from_catalog(data
 
 # Script generated for node active_employee_clean
 SqlQuery1 = '''
-select 
+SELECT * FROM (select 
 training_status,
 parent,
 activity_title,
