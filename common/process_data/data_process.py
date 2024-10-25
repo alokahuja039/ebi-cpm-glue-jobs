@@ -111,6 +111,39 @@ class GetAndUploadData:
                                                                             'partition']},
                                                                     format_options={"compression": "snappy"},
                                                            transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
+    def upload_data_one_file(self, frame,path,bucket_name,file_name_w_ext):
+        frame = frame.coalesce(1)
+        path_full_data = f"{bucket_name}/{path}".replace('//', '/')
+        path_full_data = f"s3://{path_full_data}"
+        self.glue_job.glue_context.write_dynamic_frame.from_options(frame=frame, connection_type="s3",
+                                                     format="glueparquet", connection_options={"path": path_full_data},
+                                                     format_options={"compression": "snappy"},
+                                                     transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
+
+        self.log.info("Unique parquet file successfully created.")
+
+        main_parquet_file_key = f'{path}/{file_name_w_ext}'.replace('//', '/')
+
+        client = boto3.client('s3')
+        paginator = client.get_paginator('list_objects_v2')
+        pages = paginator.paginate(Bucket=bucket_name, Prefix=path)
+
+        particulars = []
+        for page in pages:
+            if 'Contents' in page:
+                names = page['Contents']
+                particulars += [name['Key'] for name in names if 'part-block' in name['Key']]
+            else:
+                self.log.info("The folder doesn't contain a partition parquet file.")
+
+        if len(particulars) == 1:
+            client.delete_object(Bucket=bucket_name, Key=main_parquet_file_key)
+            client.copy_object(Bucket=bucket_name, CopySource=bucket_name + "/" + particulars[0], Key=main_parquet_file_key)
+            client.delete_object(Bucket=bucket_name, Key=particulars[0])
+            self.log.info("Parquet file successfully renamed.")
+        else:
+            self.log.info("More than one partition parquet file.")
+
 
     @staticmethod
     def delete_info_s3(bucket, prefix):
