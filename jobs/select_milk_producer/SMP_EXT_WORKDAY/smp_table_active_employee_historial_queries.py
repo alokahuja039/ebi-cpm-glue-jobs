@@ -1,9 +1,16 @@
 import sys
+from awsglue.transforms import *
 from awsglue.utils import getResolvedOptions
+from pyspark.conf import SparkConf
 from pyspark.context import SparkContext
 from awsglue.context import GlueContext
 from awsglue.job import Job
+from awsglue.dynamicframe import DynamicFrameCollection
+from awsglue.dynamicframe import DynamicFrame
 from awsglue import DynamicFrame
+from pyspark.sql import functions as SqlFuncs
+import boto3
+import uuid
 
 import logging
 
@@ -106,7 +113,6 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
 '''
 
 spark.sql(SqlQueryUpdateCC)
-
 
 SqlQuery4 = '''
 select active_employee_clean.company,
@@ -246,31 +252,36 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
             THEN UPDATE SET 
                 t.termination_date = s.termination_date,
                 t.reason_for_leaving = s.reason_for_leaving,
-                t.employment_status = s.employment_status
+                                t.employment_status = s.employment_status
 '''
 
 spark.sql(SqlQuery4)
 
 ################## Creation of a unique parquet file ##################
 
-active_employee_history_table_df = glueContext.create_data_frame.from_catalog(database="smp_workday_master",table_name="active_employee_history")
+active_employee_history_table_df = glueContext.create_data_frame.from_catalog(database="smp_workday_master",
+                                                                              table_name="active_employee_history")
 
-active_employee_history_table = DynamicFrame.fromDF(active_employee_history_table_df,glueContext,"active_employee_history_table")
+active_employee_history_table = DynamicFrame.fromDF(active_employee_history_table_df, glueContext,
+                                                    "active_employee_history_table")
 
 active_employee_history_table = active_employee_history_table.coalesce(1)
 
 path_full_data = "s3://ebi-pro-master-data/smp/data/workday/active_employee_compress"
-glueContext.write_dynamic_frame.from_options(frame=active_employee_history_table,connection_type="s3",format="glueparquet",connection_options={"path":path_full_data},format_options={"compression": "snappy"},transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
+glueContext.write_dynamic_frame.from_options(frame=active_employee_history_table, connection_type="s3",
+                                             format="glueparquet", connection_options={"path": path_full_data},
+                                             format_options={"compression": "snappy"},
+                                             transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
 
 logger.info("Unique parquet file successfully created.")
 
 bucket = "ebi-pro-master-data"
 prefix_full_data = "smp/data/workday/active_employee_compress"
-main_parquet_file_key = 'smp/data/workday/active_employee_compress/active_employee_full_data.parquet' 
+main_parquet_file_key = 'smp/data/workday/active_employee_compress/active_employee_full_data.parquet'
 
 client = boto3.client('s3')
 paginator = client.get_paginator('list_objects_v2')
-pages = paginator.paginate(Bucket=bucket,Prefix=prefix_full_data)
+pages = paginator.paginate(Bucket=bucket, Prefix=prefix_full_data)
 
 particulars = []
 for page in pages:
@@ -280,9 +291,9 @@ for page in pages:
     else:
         logger.info("The folder doesn't contain a partition parquet file.")
 
-if len(particulars)==1:
+if len(particulars) == 1:
     client.delete_object(Bucket=bucket, Key=main_parquet_file_key)
-    client.copy_object(Bucket=bucket,CopySource=bucket+"/"+particulars[0],Key=main_parquet_file_key)
+    client.copy_object(Bucket=bucket, CopySource=bucket + "/" + particulars[0], Key=main_parquet_file_key)
     client.delete_object(Bucket=bucket, Key=particulars[0])
     logger.info("Parquet file successfully renamed.")
 else:
