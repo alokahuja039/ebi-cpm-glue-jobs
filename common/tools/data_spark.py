@@ -15,8 +15,8 @@ class SparkDataTransformation:
         return DynamicFrame.fromDF(result, self.glue_context, transformation_ctx)
 
 
-    def sparkUnion(self,glueContext, unionType, mapping, transformation_ctx) -> DynamicFrame:
+    def sparkUnion(self, unionType, mapping, transformation_ctx) -> DynamicFrame:
         for alias, frame in mapping.items():
             frame.toDF().createOrReplaceTempView(alias)
         result = self.spark.sql("(select * from source1) UNION " + unionType + " (select * from source2)")
-        return DynamicFrame.fromDF(result, glueContext, transformation_ctx)
+        return DynamicFrame.fromDF(result, self.glue_context, transformation_ctx)
