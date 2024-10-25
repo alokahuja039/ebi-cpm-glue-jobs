@@ -5,24 +5,13 @@ import boto3
 import logging
 
 from common.process_data.data_process import GetAndUploadData
+from common.tools.data_spark import SparkDataTransformation
 from common.tools.init_job import InitGlueJob
+from jobs.select_milk_producer.SMP_EXT_ALCHEMY.smp_alchemy_raw_job import spark_data_t
 
 logger2 = logging.getLogger()
 logger2.setLevel(logging.DEBUG)
 
-
-def sparkSqlQuery(glueContext, query, mapping, transformation_ctx) -> DynamicFrame:
-    for alias, frame in mapping.items():
-        frame.toDF().createOrReplaceTempView(alias)
-    result = spark.sql(query)
-    return DynamicFrame.fromDF(result, glueContext, transformation_ctx)
-
-
-def sparkUnion(glueContext, unionType, mapping, transformation_ctx) -> DynamicFrame:
-    for alias, frame in mapping.items():
-        frame.toDF().createOrReplaceTempView(alias)
-    result = spark.sql("(select * from source1) UNION " + unionType + " (select * from source2)")
-    return DynamicFrame.fromDF(result, glueContext, transformation_ctx)
 
 args = getResolvedOptions(sys.argv, ['JOB_NAME'])
 job_name = args['JOB_NAME']
@@ -32,22 +21,21 @@ glue_job = InitGlueJob(args['JOB_NAME'], args)
 glueContext = glue_job.glue_context
 spark = glueContext.spark_session
 
+spark_data_t=SparkDataTransformation(glueContext)
+
 # Script generated for node dm_lp_report
-dm_lp_report = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
+dm_lp_report = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_master",
                                                              table_name="dm_lp_report",
-                                                             push_down_predicate="year='2024' and month='10' and day='18'",
                                                              transformation_ctx="dm_lp_report_table")
 
 # Script generated for node dm_parent_detail
-dm_parent_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
+dm_parent_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_master",
                                                                  table_name="dm_parent_detail",
-                                                                 push_down_predicate="year='2024' and month='10' and day='18'",
                                                                  transformation_ctx="dm_parent_detail_table")
 
 # Script generated for node dm_student_detail
-dm_student_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_raw",
+dm_student_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_master",
                                                                   table_name="dm_student_detail",
-                                                                  push_down_predicate="year='2024' and month='10' and day='18'",
                                                                   transformation_ctx="dm_student_detail_table")
 
 courses_historical_table_df = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_master",
@@ -185,7 +173,7 @@ on p.parent_key=r.parent_key) as a
 left join dm_student_detail s 
 on a.student_key=s.student_key
 '''
-historical_data_today = sparkSqlQuery(glueContext, query=SqlQuery1,
+historical_data_today = spark_data_t.sparkSqlQuery(glueContext, query=SqlQuery1,
                                       mapping={"dm_lp_report": dm_lp_report,
                                                "dm_parent_detail": dm_parent_detail,
                                                "dm_student_detail": dm_student_detail
@@ -232,7 +220,7 @@ if historical_count>0:
     sql_set_prev_date = '''
     SELECT COALESCE(MAX(r_change_date), cast('1980-01-01' as timestamp)) last_previous_date FROM courses_historical_table_df; 
     '''
-    last_previous_date_dfg = sparkSqlQuery(glueContext, query=sql_set_prev_date,
+    last_previous_date_dfg = spark_data_t.sparkSqlQuery(glueContext, query=sql_set_prev_date,
                                            mapping={"courses_historical_table_df": courses_historical_table_df},
                                            transformation_ctx="last_previous_date_dfg_table")
 
@@ -242,7 +230,7 @@ sql_data_to_updated = f'''
 SELECT * FROM historical_data_today WHERE r_change_date > cast('{last_previous_date_val}' as date); 
 '''
 
-report_data_update_table = sparkSqlQuery(glueContext, query=sql_data_to_updated,
+report_data_update_table = spark_data_t.sparkSqlQuery(glueContext, query=sql_data_to_updated,
                                          mapping={"historical_data_today": historical_data_today},
                                          transformation_ctx="sql_data_to_updated_table")
 
@@ -253,7 +241,7 @@ if historical_count>0:
     sql_set_prev_date_st = '''
     SELECT COALESCE(MAX(s_change_date), cast('1980-01-01' as timestamp)) last_previous_date FROM courses_historical_table_df; 
     '''
-    last_previous_date_student = sparkSqlQuery(glueContext, query=sql_set_prev_date_st,
+    last_previous_date_student = spark_data_t.sparkSqlQuery(glueContext, query=sql_set_prev_date_st,
                                                mapping={"courses_historical_table_df": courses_historical_table_df},
                                                transformation_ctx="last_previous_date_student_table")
 
@@ -263,12 +251,12 @@ sql_data_to_updated_student = f'''
 SELECT * FROM historical_data_today WHERE s_change_date > cast('{last_previous_date_student_val}' as date); 
 '''
 
-report_data_update_student_table = sparkSqlQuery(glueContext, query=sql_data_to_updated_student,
+report_data_update_student_table = spark_data_t.sparkSqlQuery(glueContext, query=sql_data_to_updated_student,
                                                  mapping={"historical_data_today": historical_data_today},
                                                  transformation_ctx="sql_data_to_updated_student_table")
 
 # Script generated for node Union
-data_union_update = sparkUnion(glueContext, unionType="DISTINCT", mapping={"source1": report_data_update_table,
+data_union_update = spark_data_t.sparkUnion(glueContext, unionType="DISTINCT", mapping={"source1": report_data_update_table,
                                                                            "source2": report_data_update_student_table},
                                transformation_ctx="data_union_update")
 
