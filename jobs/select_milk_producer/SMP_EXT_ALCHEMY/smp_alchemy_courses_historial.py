@@ -272,4 +272,9 @@ GetAndUploadData.delete_info_s3("ebi-pro-master-data", "smp/data/alchemy/courses
 
 data_process_obj.upload_data(historical_data_today)
 
+historical_data_today_compress = historical_data_today.coalesce(1)
+
+get_upload_data=GetAndUploadData(glue_job, {}, {})
+get_upload_data.upload_data_one_file(historical_data_today_compress,"smp/data/alchemy/courses_historical/","ebi-pro-master-data","historical_coursers.parquet")
+
 glue_job.job.commit()
