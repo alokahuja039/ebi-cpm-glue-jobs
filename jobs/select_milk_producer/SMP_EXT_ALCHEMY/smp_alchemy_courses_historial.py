@@ -7,7 +7,6 @@ import logging
 from common.process_data.data_process import GetAndUploadData
 from common.tools.data_spark import SparkDataTransformation
 from common.tools.init_job import InitGlueJob
-from jobs.select_milk_producer.SMP_EXT_ALCHEMY.smp_alchemy_raw_job import spark_data_t
 
 logger2 = logging.getLogger()
 logger2.setLevel(logging.DEBUG)
