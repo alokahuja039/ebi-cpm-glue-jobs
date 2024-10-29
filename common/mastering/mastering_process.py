@@ -1,8 +1,11 @@
 import uuid
 from typing import Dict
 
+from awsglue import DynamicFrame
+from awsglue.transforms import ResolveChoice, ApplyMapping
+
 from common.tools.init_job import InitGlueJob
-from awsglue.transforms import *
+
 
 
 class GetAndUploadMaster:
@@ -57,10 +60,17 @@ class GetAndUploadMaster:
     def mapping_process(self, frame, mapping=None):
         if mapping is None:
             mapping = self.create_schema_map()
-        self.log.info(f"mapa: {mapping}")
-        return ApplyMapping.apply(frame=frame
-                                  ,
+        campos = self.glue_job.args['schema']['campos']
+        self.log.info("antes de campos: ")
+        for campo in campos:
+            if campo.get('updatedType') and campo['updatedType'].lower() in ['bigint','int']:
+                self.log.info(f"Entre: {campo.get('updatedType')}  y {campo['fieldName'].lower()}")
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'], "cast:double")])
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'], "cast:int")])
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'], f"cast:{campo['fieldType'].lower()}")])
 
+        self.log.info(f"mapa: {mapping}")
+        return ApplyMapping.apply(frame=frame,
                                   mappings=mapping,
                                   transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
 
