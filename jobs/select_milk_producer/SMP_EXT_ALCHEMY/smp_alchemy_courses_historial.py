@@ -1,6 +1,5 @@
 import sys
 from awsglue.utils import getResolvedOptions
-from awsglue import DynamicFrame
 import boto3
 import logging
 
@@ -262,7 +261,8 @@ data_union_update = spark_data_t.sparkUnion(unionType="DISTINCT", mapping={"sour
 data_process_obj = GetAndUploadData(glue_job, bucket_data, origen_source)
 
 data_union_update = data_union_update.coalesce(1)
-data_process_obj.upload_data(data_union_update)
+
+data_process_obj.upload_data_one_file(data_union_update,prefix,bucket_data['bucket_name'],"historical_coursers_delta.parquet")
 
 
 origen_source = {"table_name": "courses_historical"}
