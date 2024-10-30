@@ -53,7 +53,7 @@ termination_voluntary_table = glueContext.create_dynamic_frame.from_catalog(data
                                                                             table_name="terminations_voluntary",
                                                                             transformation_ctx="termination_voluntary_table")
 
-# Script generated for node active_employee_clean
+# Get the most recent active employee information
 SqlQuery1 = '''
 select company,
 	employee_id,
@@ -237,6 +237,18 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
 '''
 
 spark.sql(SqlQuery4)
+
+#Special case that the employee is not in the active employee table and also it does not have termination date
+SqlQuerySpacialCase = '''
+MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
+    USING active_employee_clean_cc AS s 
+    ON t.employee_id= s.employee_id
+    and t.hire_date = s.hire_date
+    WHEN NOT MATCHED AND t.termination_date is null
+            THEN DELETE
+'''
+
+spark.sql(SqlQuerySpacialCase)
 
 ################## Creation of a unique parquet file ##################
 
