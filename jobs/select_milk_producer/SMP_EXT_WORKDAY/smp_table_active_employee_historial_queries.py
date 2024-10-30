@@ -1,14 +1,6 @@
 import sys
-from awsglue.transforms import *
 from awsglue.utils import getResolvedOptions
-from pyspark.conf import SparkConf
-from pyspark.context import SparkContext
-from awsglue.context import GlueContext
-from awsglue.job import Job
-from awsglue.dynamicframe import DynamicFrameCollection
-from awsglue.dynamicframe import DynamicFrame
 from awsglue import DynamicFrame
-from pyspark.sql import functions as SqlFuncs
 import boto3
 import uuid
 
@@ -34,7 +26,7 @@ args['JOB_NAME'] = job_name
 glue_job = InitGlueJob(args['JOB_NAME'], args)
 glueContext = glue_job.glue_context
 spark = glueContext.spark_session
-
+logger = glueContext.get_logger()
 spark_data_t=SparkDataTransformation(glueContext)
 # Script generated for node New hires
 new_hires_table = glueContext.create_dynamic_frame.from_catalog(database="smp_workday_master",
@@ -288,4 +280,4 @@ if len(particulars) == 1:
 else:
     logger.info("More than one partition parquet file.")
 
-job.commit()
+glue_job.job.commit()
