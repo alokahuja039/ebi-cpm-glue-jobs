@@ -14,23 +14,11 @@ import uuid
 
 import logging
 
+from common.tools.data_spark import SparkDataTransformation
+from common.tools.init_job import InitGlueJob
+
 logger2 = logging.getLogger()
 logger2.setLevel(logging.DEBUG)
-
-
-def sparkSqlQuery(glueContext, query, mapping, transformation_ctx) -> DynamicFrame:
-    for alias, frame in mapping.items():
-        frame.toDF().createOrReplaceTempView(alias)
-    result = spark.sql(query)
-    return DynamicFrame.fromDF(result, glueContext, transformation_ctx)
-
-
-def sparkUnion(glueContext, unionType, mapping, transformation_ctx) -> DynamicFrame:
-    for alias, frame in mapping.items():
-        frame.toDF().createOrReplaceTempView(alias)
-    result = spark.sql("(select * from source1) UNION " + unionType + " (select * from source2)")
-    return DynamicFrame.fromDF(result, glueContext, transformation_ctx)
-
 
 args = getResolvedOptions(sys.argv, ['JOB_NAME'])
 # config = SparkConf()
@@ -40,13 +28,14 @@ args = getResolvedOptions(sys.argv, ['JOB_NAME'])
 # config.set("spark.sql.catalog.glue_catalog.io-impl","org.apache.iceberg.aws.s3.S3FileIO")
 # config.set("spark.sql.catalog.glue_catalog.warehouse","file:///tmp/spark-warehouse")
 # sc = SparkContext(conf=config)
-sc = SparkContext()
-glueContext = GlueContext(sc)
+job_name = args['JOB_NAME']
+args = {}
+args['JOB_NAME'] = job_name
+glue_job = InitGlueJob(args['JOB_NAME'], args)
+glueContext = glue_job.glue_context
 spark = glueContext.spark_session
-job = Job(glueContext)
-job.init(args['JOB_NAME'], args)
-logger = glueContext.get_logger()
 
+spark_data_t=SparkDataTransformation(glueContext)
 # Script generated for node New hires
 new_hires_table = glueContext.create_dynamic_frame.from_catalog(database="smp_workday_master",
                                                                 table_name="new_hires",
@@ -95,7 +84,7 @@ from (select row_number() over
  as rownum,* from active_employee_t) as a 
 where a.rownum = 1;
 '''
-active_employee_clean = sparkSqlQuery(glueContext, query=SqlQuery1,
+active_employee_clean = spark_data_t.sparkSqlQuery(glueContext, query=SqlQuery1,
                                       mapping={"active_employee_t": active_employee_table},
                                       transformation_ctx="active_employee_clean")
 
@@ -133,12 +122,12 @@ select active_employee_clean.company,
                                      active_employee_clean.hire_date = history.hire_date
 where history.employee_id is null and active_employee_clean.employee_id is not null;
 '''
-missing_actives = sparkSqlQuery(glueContext, query=SqlQuery4,
+missing_actives = spark_data_t.sparkSqlQuery(glueContext, query=SqlQuery4,
                                 mapping={"history": active_employee_history_table,
                                          "active_employee_clean": active_employee_clean},
                                 transformation_ctx="missing_actives")
 
-current_history_actives = sparkUnion(glueContext, unionType="ALL",
+current_history_actives = spark_data_t.sparkUnion(glueContext, unionType="ALL",
                                      mapping={"source1": active_employee_history_table,
                                               "source2": missing_actives},
                                      transformation_ctx="terminations_total_table")
@@ -148,7 +137,7 @@ logger2.info("Estoy en el primer union sver si si")
 termination_involuntary_table.printSchema()
 termination_voluntary_table.printSchema()
 # Script generated for node Voluntari_involun
-terminations_total_table = sparkUnion(glueContext, unionType="ALL",
+terminations_total_table = spark_data_t.sparkUnion(glueContext, unionType="ALL",
                                       mapping={"source1": termination_involuntary_table,
                                                "source2": termination_voluntary_table},
                                       transformation_ctx="terminations_total_table")
@@ -177,11 +166,11 @@ from new_hires
 where ae_history.employee_id is null and new_hires.employee_id is not null;
 '''
 
-missing_nh_table = sparkSqlQuery(glueContext, query=SqlQuery_active_vs_nh,
+missing_nh_table = spark_data_t.sparkSqlQuery(glueContext, query=SqlQuery_active_vs_nh,
                                  mapping={"new_hires": new_hires_table,
                                           "ae_history": current_history_actives},
                                  transformation_ctx="missing_nh_table")
-active_nh_union = sparkUnion(glueContext, unionType="ALL",
+active_nh_union = spark_data_t.sparkUnion(glueContext, unionType="ALL",
                              mapping={
                                  "source1": missing_nh_table,
                                  "source2": current_history_actives},
@@ -212,7 +201,7 @@ select active_nh_union.company,
 
 '''
 
-ctetime_diff = sparkSqlQuery(glueContext, query=query_match_hire_termin,
+ctetime_diff = spark_data_t.sparkSqlQuery(glueContext, query=query_match_hire_termin,
                              mapping={"active_nh_union": active_nh_union,
                                       "terminations_total_table": terminations_total_table},
                              transformation_ctx="ctetime_diff")
@@ -226,7 +215,7 @@ and t.hire_date = m.hire_date
 and t.time_diff = m.min_time_diff
 '''
 
-terminations_to_update = sparkSqlQuery(glueContext, query=terminations_to_update_query,
+terminations_to_update = spark_data_t.sparkSqlQuery(glueContext, query=terminations_to_update_query,
                                        mapping={"ctetime_diff": ctetime_diff},
                                        transformation_ctx="terminations_to_update_query")
 
