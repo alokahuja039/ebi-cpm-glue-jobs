@@ -122,7 +122,7 @@ missing_actives = spark_data_t.sparkSqlQuery(query=SqlQuery4,
 current_history_actives = spark_data_t.sparkUnion( unionType="ALL",
                                      mapping={"source1": active_employee_history_table,
                                               "source2": missing_actives},
-                                     transformation_ctx="terminations_total_table")
+                                     transformation_ctx="current_history_actives")
 
 logger.info("Estoy en el primer union")
 logger2.info("Estoy en el primer union sver si si")
@@ -237,6 +237,26 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
 '''
 
 spark.sql(SqlQuery4)
+
+#Query verify all the terminations are related to a employee
+SqlQueryVerTermin = ''' select 
+t.employee_id,
+t.hire_date,
+t.employment_status,
+t.termination_date,
+t.reason_for_leaving 
+from
+terminations_total_table t 
+left join 
+glue_catalog.smp_workday_master.active_employee_history AS his
+on t.employee_id = his.employee_id
+and t.termination_date = his.termination_date
+where his.termination_date is null;
+ '''
+
+terminations_not_matched = spark_data_t.sparkSqlQuery(query=SqlQueryVerTermin,
+                                       mapping={"terminations_total_table": terminations_total_table},
+                                       transformation_ctx="terminations_not_matched")
 
 #Special case that the employee is not in the active employee table and also it does not have termination date
 SqlQuerySpacialCase = '''
