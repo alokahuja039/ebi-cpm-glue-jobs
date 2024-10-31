@@ -265,12 +265,12 @@ get_upload_data.upload_data_one_file(terminations_not_matched,"notmached/","ebi-
 
 #Special case that the employee is not in the active employee table and also it does not have termination date
 SqlQuerySpacialCase = '''
-MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
-    USING active_employee_clean_cc AS s 
+DELETE FROM glue_catalog.smp_workday_master.active_employee_history 
+WHERE employee_id IN (select t.employee_id from glue_catalog.smp_workday_master.active_employee_history AS t
+    left join active_employee_clean_cc AS s 
     ON t.employee_id= s.employee_id
     and t.hire_date = s.hire_date
-    WHEN NOT MATCHED AND t.termination_date is null
-            THEN DELETE
+    where s.hire_date is null and t.termination_date is null);
 '''
 
 spark.sql(SqlQuerySpacialCase)
