@@ -6,6 +6,7 @@ import uuid
 
 import logging
 
+from common.process_data.data_process import GetAndUploadData
 from common.tools.data_spark import SparkDataTransformation
 from common.tools.init_job import InitGlueJob
 
@@ -257,6 +258,10 @@ where his.termination_date is null;
 terminations_not_matched = spark_data_t.sparkSqlQuery(query=SqlQueryVerTermin,
                                        mapping={"terminations_total_table": terminations_total_table},
                                        transformation_ctx="terminations_not_matched")
+
+get_upload_data=GetAndUploadData(glue_job, {}, {})
+terminations_not_matched = terminations_not_matched.coalesce(1)
+get_upload_data.upload_data_one_file(terminations_not_matched,"notmached/","ebi-pro-master-data","terminations_not_matched.parquet")
 
 #Special case that the employee is not in the active employee table and also it does not have termination date
 SqlQuerySpacialCase = '''
