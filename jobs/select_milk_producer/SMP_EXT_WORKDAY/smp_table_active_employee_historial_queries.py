@@ -265,7 +265,7 @@ get_upload_data.upload_data_one_file(terminations_not_matched,"notmached/","ebi-
 #Special case that the employee is not in the active employee table and also it does not have termination date
 SqlQuerySpacialCase = '''
 DELETE FROM glue_catalog.smp_workday_master.active_employee_history 
-WHERE employee_id IN (select t.employee_id from glue_catalog.smp_workday_master.active_employee_history AS t
+WHERE concat(cast(employee_id as string),cast(hire_date as string)) IN (select concat(cast(t.employee_id as string),cast(t.hire_date as string)) from glue_catalog.smp_workday_master.active_employee_history AS t
     left join active_employee_clean_cc AS s 
     ON t.employee_id= s.employee_id
     and t.hire_date = s.hire_date
