@@ -243,7 +243,6 @@ spark.sql(SqlQuery4)
 SqlQueryVerTermin = ''' select 
 t.employee_id,
 t.hire_date,
-t.employment_status,
 t.termination_date,
 t.reason_for_leaving 
 from
