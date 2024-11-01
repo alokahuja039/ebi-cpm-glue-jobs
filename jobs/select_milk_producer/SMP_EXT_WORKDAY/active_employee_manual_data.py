@@ -27,7 +27,7 @@ amazon_node = glueContext.create_dynamic_frame.from_options(format_options={"wit
                                                                                "paths": ["s3://ebi-pro-config-data/smp/data/active_employee/initial_load.csv"] },
                                                                            transformation_ctx="AmazonS3_node_get_data")
 
-amazon_node = ResolveChoice.apply(amazon_node, specs=[('Employee_ID', "cast:int"),('Hire_Date', "cast:date")])
+amazon_node = ResolveChoice.apply(amazon_node, specs=[('employee_id', "cast:bigint"),('hire_date', "cast:date")])
 bucket_data = {"bucket_name": "ebi-pro-master-data", "client_id": "smp/data", "database": "workday"}
 
 origen_source = {"table_name": "active_employee"}
