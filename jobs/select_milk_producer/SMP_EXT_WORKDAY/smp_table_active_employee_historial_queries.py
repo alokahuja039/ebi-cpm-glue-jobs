@@ -239,7 +239,7 @@ MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
 
 spark.sql(SqlQuery4)
 
-#Query verify all the terminations are related to a employee
+#Query verify all the terminations are related to an employee
 SqlQueryVerTermin = ''' select 
 t.employee_id,
 t.hire_date,
@@ -251,7 +251,7 @@ left join
 glue_catalog.smp_workday_master.active_employee_history AS his
 on t.employee_id = his.employee_id
 and t.termination_date = his.termination_date
-where his.termination_date is null;
+where his.termination_date is null and t.employee_id is not null;
  '''
 
 terminations_not_matched = spark_data_t.sparkSqlQuery(query=SqlQueryVerTermin,
