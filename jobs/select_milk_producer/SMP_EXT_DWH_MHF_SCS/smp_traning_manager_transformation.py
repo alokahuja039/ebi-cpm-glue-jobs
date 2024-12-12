@@ -159,7 +159,13 @@ t.month,
 t.day from traininglog t inner join companyassignments_completed ca on t.procedureid=ca.procedureid 
 '''
 
+completed_data_transformation= spark_data_t.sparkSqlQuery(query=sql_proce_relation,
+                                      mapping={"companyassignments_completed": companyassignments_completed,
+                                               "traininglog":traininglog_ddf},
+                                      transformation_ctx="completed_data_transformation")
 
+get_upload_data=GetAndUploadData(glue_job, {}, {})
+get_upload_data.upload_data_one_file(completed_data_transformation,"smp/data/TrainingManager/courses_historical_compress/","ebi-pro-master-data","historical_coursers.parquet")
 
 glue_job.job.commit()
 
