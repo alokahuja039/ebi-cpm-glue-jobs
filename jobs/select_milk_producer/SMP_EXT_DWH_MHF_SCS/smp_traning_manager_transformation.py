@@ -74,7 +74,7 @@ ca.day
   join companyassignments_pname ca on c.id =ca.companyid '''
 
 
-companyassignments_completed = spark_data_t.sparkSqlQuery(query=sql_proce_relation,
+companyassignments_completed = spark_data_t.sparkSqlQuery(query=sql_join_company,
                                       mapping={"companyassignments_pname": companyassignments_pname,
                                                "companies":companies_ddf},
                                       transformation_ctx="join_companies")
@@ -159,7 +159,7 @@ t.month,
 t.day from traininglog t inner join companyassignments_completed ca on t.procedureid=ca.procedureid 
 '''
 
-completed_data_transformation= spark_data_t.sparkSqlQuery(query=sql_proce_relation,
+completed_data_transformation= spark_data_t.sparkSqlQuery(query=sql_adapt_to_alchemy,
                                       mapping={"companyassignments_completed": companyassignments_completed,
                                                "traininglog":traininglog_ddf},
                                       transformation_ctx="completed_data_transformation")
