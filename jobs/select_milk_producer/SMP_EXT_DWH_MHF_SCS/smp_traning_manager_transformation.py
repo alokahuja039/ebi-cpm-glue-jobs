@@ -1,4 +1,39 @@
-'''
+import sys
+from awsglue.transforms import ResolveChoice
+from awsglue.utils import getResolvedOptions
+
+import logging
+
+from common.process_data.data_process import GetAndUploadData
+from common.tools.data_spark import SparkDataTransformation
+from common.tools.init_job import InitGlueJob
+
+logger2 = logging.getLogger()
+logger2.setLevel(logging.DEBUG)
+
+args = getResolvedOptions(sys.argv, ['JOB_NAME'])
+job_name = args['JOB_NAME']
+args = {}
+args['JOB_NAME'] = job_name
+glue_job = InitGlueJob(args['JOB_NAME'], args)
+glueContext = glue_job.glue_context
+spark = glueContext.spark_session
+logger = glueContext.get_logger()
+spark_data_t = SparkDataTransformation(glueContext)
+
+# Script generated for node AWS Glue Data Catalog
+companies_ddf = glueContext.create_dynamic_frame.from_catalog(database="smp_pro_mhf_scs_training_master", table_name="companies", transformation_ctx="companies_table")
+
+companyassignments_ddf = glueContext.create_dynamic_frame.from_catalog(database="smp_pro_mhf_scs_training_master", table_name="companyassignments", transformation_ctx="companyassignments_table")
+
+procedures_ddf = glueContext.create_dynamic_frame.from_catalog(database="smp_pro_mhf_scs_training_master", table_name="procedures", transformation_ctx="procedures_table")
+
+
+traininglog_ddf = glueContext.create_dynamic_frame.from_catalog(database="smp_pro_mhf_scs_training_master", table_name="traininglog", transformation_ctx="traininglog_table")
+
+
+
+sql_query_clean_procedures='''
 select *
 from (select row_number() over
 (PARTITION BY procedureid order by companyid,procedureid,
@@ -6,66 +41,94 @@ from (select row_number() over
  as rownum,* from companyassignments) as a
 where a.rownum = 1
 '''
+companyassignments_cleaned = spark_data_t.sparkSqlQuery(query=sql_query_clean_procedures,
+                                      mapping={"companyassignments": companyassignments_ddf},
+                                      transformation_ctx="clean_procedures")
 
-'''select p.id as procedureid,name as procedure_name, companyid,p.year,p.month,p.day from procedures  p inner join companyassignments_cleaned ca on p.id = ca.procedureid 
+sql_proce_relation='''
+select p.id as procedureid,
+name as procedure_name,
+ companyid,
+ p.year,
+ p.month,
+ p.day 
+ from procedures  p
+  inner join companyassignments_cleaned ca 
+  on p.id = ca.procedureid 
 
 '''
 
-'''select c.id as companyid,
+companyassignments_pname = spark_data_t.sparkSqlQuery(query=sql_proce_relation,
+                                      mapping={"companyassignments_cleaned": companyassignments_cleaned,
+                                               "procedures":procedures_ddf},
+                                      transformation_ctx="merge_procedures")
+sql_join_company='''select c.id as companyid,
 c.name as company_name,
-abbreviation, procedureid,procedure_name,ca.year,ca.month,ca.day from companies c left join companyassignments_pname ca on c.id =ca.companyid '''
+abbreviation, 
+procedureid,
+procedure_name,
+ca.year,
+ca.month,
+ca.day
+ from companies c inner
+  join companyassignments_pname ca on c.id =ca.companyid '''
 
 
-'''
+companyassignments_completed = spark_data_t.sparkSqlQuery(query=sql_proce_relation,
+                                      mapping={"companyassignments_pname": companyassignments_pname,
+                                               "companies":companies_ddf},
+                                      transformation_ctx="join_companies")
+
+sql_adapt_to_alchemy='''
 select 
- null as training_status,
+ cast(null as varchar) as training_status,
 procedure_name as parent,
 procedure_name as activity_title,
- null as activity_code,
- null as activity_locale,
- null as external_id,
- null as facilitator_full_name,
- null as facilitator_last_name,
- null as facilitator_first_name,
- null as facilitator_uid,
-trainingdate as training_start_date ,
-trainingdate as training_end_date,
- null as est_duration,
- null as session_duration_sec,
-result as user_score,
-1 as passing_score,
- null as delivery_method,
-trainingdate as subscription_activation_date ,
- null as subscription_cached_percent,
- null as subscription_cached_date ,
- null as subscription_group_key,
- null as subscription_start_date,
- null as subscription_end_date,
- null as subscription_credit_date ,
- null as subscription_status,
- null as subscription_type,
- null as goal_id,
- null as lp_goal_name ,
- null as lp_php_class,
- null as lp_plan_type,
- null as lp_archived,
- null as lp_status ,
- null as student_key,
- null as transcript_key,
- null as goal_key,
- null as subscription_key,
- null as course_req_key,
- null as course_type,
- null as credit_for_goal_key,
- null as course_key,
-ca.procedureid as parent_key,
- null as facilitator_student_key,
- null as r_change_date,
- null as studentid,
- null as user_id,
- null as position_title,
- null as date_of_hire,
- null as date_of_termination,
+ cast(null as varchar) as activity_code,
+ cast(null as varchar) as activity_locale,
+ cast(null as varchar) as external_id,
+ cast(null as varchar) as facilitator_full_name,
+ cast(null as varchar) as facilitator_last_name,
+ cast(null as varchar) as facilitator_first_name,
+ cast(null as varchar) as facilitator_uid,
+cast(trainingdate as timestamp) as training_start_date ,
+cast(trainingdate as timestamp) as training_end_date,
+ cast(null as DECIMAL(38,0)) as est_duration,
+ cast(null as DECIMAL(38,0)) as session_duration_sec,
+cast(result as DECIMAL(38,0)) as user_score,
+cast(1 as DECIMAL(38,0)) as passing_score,
+ cast(null as varchar)  as delivery_method,
+cast(trainingdate as timestamp) as subscription_activation_date ,
+ cast(null as DECIMAL(8,2)) as subscription_cached_percent,
+ cast(null as timestamp) as subscription_cached_date ,
+ cast(null as DECIMAL(38,0)) as subscription_group_key,
+  cast(null as timestamp)  as subscription_start_date,
+  cast(null as timestamp)  as subscription_end_date,
+  cast(null as timestamp)  as subscription_credit_date ,
+ cast(null as varchar) as subscription_status,
+ cast(null as varchar) as subscription_type,
+ cast(null as DECIMAL(38,0)) as goal_id,
+ cast(null as varchar) as lp_goal_name ,
+ cast(null as varchar) as lp_php_class,
+ cast(null as varchar) as lp_plan_type,
+ cast(null as timestamp) as lp_archived,
+ cast(null as varchar) as lp_status ,
+ cast(null as DECIMAL(38,0)) as student_key,
+ cast(null as DECIMAL(38,0)) as transcript_key,
+ cast(null as DECIMAL(38,0)) as goal_key,
+ cast(null as DECIMAL(38,0)) as subscription_key,
+ cast(null as DECIMAL(38,0)) as course_req_key,
+ cast(null as varchar) as course_type,
+  cast(null as DECIMAL(38,0)) as credit_for_goal_key,
+  cast(null as DECIMAL(38,0)) as course_key,
+cast(ca.procedureid as DECIMAL(38,0)) as parent_key,
+ cast(null as DECIMAL(38,0)) as facilitator_student_key,
+ cast(null as timestamp) as r_change_date,
+ cast(null as DECIMAL(38,0)) as studentid,
+ cast(null as varchar) as user_id,
+ cast(null as varchar) as position_title,
+ cast(null as timestamp) as date_of_hire,
+ cast(null as timestamp) as date_of_termination,
 abbreviation as user_worksite,
  null as user_groups,
  null as status_groups,
@@ -95,3 +158,48 @@ t.year,
 t.month,
 t.day from traininglog t inner join companyassignments_completed ca on t.procedureid=ca.procedureid 
 '''
+
+
+
+glue_job.job.commit()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
