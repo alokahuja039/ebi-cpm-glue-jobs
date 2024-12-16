@@ -41,18 +41,6 @@ for args in data:
         logger.info("pase map")
         ChangeSchema_node = master_controller.mapping_process(AWSGlueDataCatalog_node, mapping)
         logger.info("pase mapping proces")
-        # Add any logic to derive required prefix based on year/month/day
-        # prefix = athena['additional_options'].replace(' and ','/').replace(' ','').replace("'",'')
-        # prefix = f"s3://{master_bucket['client_id']}/data/{master_bucket['database']}/{athena['table_name']}/{prefix}/"
-        # i = i+1
-        # glue_job.glue_context.purge_s3_path(prefix,{"retentionPeriod":0},transformation_ctx=f"delete_file_{i}")
-        # s3_res = boto3.resource('s3')
-        # bucket = master_bucket['client_id']
-        # Add any logic to derive required prefix based on year/month/day
-        # prefix = f"data/{master_bucket['database']}/{athena['table_name']}/{prefix}/"
-
-        # s3_res.Bucket(bucket).objects.filter(Prefix=prefix).delete()
-        # Borrado antes de subir data
         client = boto3.client('s3')
         bucket = master_bucket['bucket_name']
         paginator = client.get_paginator('list_objects_v2')
