@@ -6,11 +6,8 @@ from awsglue.transforms import *
 from awsglue.utils import getResolvedOptions
 from awsglue import DynamicFrame
 
-from common.mastering.mastering_process import GetAndUploadMaster
 from common.tools.init_job import InitGlueJob
 from common.process_data.data_process import GetAndUploadData
-from common.tools.data_spark import SparkDataTransformation
-
 
 
 args = getResolvedOptions(sys.argv, ['JOB_NAME', 'configuration'])
