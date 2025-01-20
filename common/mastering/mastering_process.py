@@ -75,16 +75,6 @@ class GetAndUploadMaster:
                                   transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
 
     def upload_data(self, frame):
-        self.glue_job.glue_context.write_dynamic_frame.from_options(frame=frame,
-                                                                    connection_type="s3", format="glueparquet",
-                                                                    connection_options={
-                                                                        "path": f"s3://{self.master_bucket['bucket_name']}/{self.master_bucket['client_id']}/{self.master_bucket['database']}/{self.from_source['table_name']}",
-                                                                        "partitionKeys": self.glue_job.args['schema'][
-                                                                            'particion_master']},
-                                                                    format_options={"compression": "snappy"},
-                                                                    transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
-
-    def upload_data_df(self, frame):
         path_s3 = f"s3://{self.master_bucket['bucket_name']}/{self.master_bucket['client_id']}/{self.master_bucket['database']}/{self.from_source['table_name']}"
         partition = self.glue_job.args['schema']['particion_master']
         frame.toDF().write.partitionBy(partition).mode("overwrite").parquet(path_s3)
