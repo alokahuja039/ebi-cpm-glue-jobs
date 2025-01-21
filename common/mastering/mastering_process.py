@@ -77,6 +77,6 @@ class GetAndUploadMaster:
     def upload_data(self, frame):
         path_s3 = f"s3://{self.master_bucket['bucket_name']}/{self.master_bucket['client_id']}/{self.master_bucket['database']}/{self.from_source['table_name']}"
         partition = self.glue_job.args['schema']['particion_master']
-        frame.toDF().write.partitionBy(partition).mode("overwrite").parquet(path_s3)
+        frame.toDF().write.partitionBy(partition).mode("append").parquet(path_s3)
 
 
