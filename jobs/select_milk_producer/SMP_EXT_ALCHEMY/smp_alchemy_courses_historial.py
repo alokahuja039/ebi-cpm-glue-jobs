@@ -258,6 +258,36 @@ data_union_update = spark_data_t.sparkUnion(unionType="DISTINCT", mapping={"sour
                                                                            "source2": report_data_update_student_table},
                                transformation_ctx="data_union_update")
 
+data_union_update_cleaned=f'''
+select                                                                                                     
+parent,                                                                                  
+activity_title,                                                                          
+training_start_date ,                                                   
+training_end_date,                                                      
+user_score,                                                               
+passing_score,                                                                  
+subscription_activation_date ,                                          
+subscription_start_date,                                               
+cast(student_key as varchar(255)) as student_key,                                                           
+parent_key,                                                       
+date_of_hire,                                                                   
+date_of_termination,                                                            
+user_worksite,                                                                             
+s_change_date,                                                                  
+year,                                                                                                    
+month,                                                                                                   
+day
+from
+data_union_update
+'''
+
+
+
+data_union_update = spark_data_t.sparkSqlQuery(query=data_union_update_cleaned,
+                                                 mapping={"data_union_update": data_union_update},
+                                                 transformation_ctx="data_union_update_cleaned")
+
+
 data_process_obj = GetAndUploadData(glue_job, bucket_data, origen_source)
 
 data_union_update = data_union_update.coalesce(1)
@@ -272,9 +302,38 @@ GetAndUploadData.delete_info_s3("ebi-pro-master-data", "smp/data/alchemy/courses
 
 data_process_obj.upload_data(historical_data_today)
 
+
+historical_data_today_clean=f'''
+select                                                                                                     
+parent,                                                                                  
+activity_title,                                                                          
+training_start_date ,                                                   
+training_end_date,                                                      
+user_score,                                                               
+passing_score,                                                                  
+subscription_activation_date ,                                          
+subscription_start_date,                                               
+cast(student_key as varchar(255)) as student_key,                                                           
+parent_key,                                                       
+date_of_hire,                                                                   
+date_of_termination,                                                            
+user_worksite,                                                                             
+s_change_date,                                                                  
+year,                                                                                                    
+month,                                                                                                   
+day
+from
+historical_data_today
+'''
+
+historical_data_today = spark_data_t.sparkSqlQuery(query=historical_data_today_clean,
+                                                 mapping={"historical_data_today": historical_data_today},
+                                                 transformation_ctx="historical_data_today_clean")
+
 historical_data_today_compress = historical_data_today.coalesce(1)
 
 get_upload_data=GetAndUploadData(glue_job, {}, {})
+
 get_upload_data.upload_data_one_file(historical_data_today_compress,"smp/data/alchemy/courses_historical_compress/","ebi-pro-master-data","historical_coursers.parquet")
 
 glue_job.job.commit()
