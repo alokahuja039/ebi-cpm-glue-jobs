@@ -62,15 +62,15 @@ companies_procedures_names = spark_data_t.sparkSqlQuery(query=sql_join_company,
 
 merge_rows_both_company='''SELECT
     CASE
-        WHEN COUNT(DISTINCT companyid) = 2 THEN STRING_AGG(companyid, ',')
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', COLLECT_LIST(DISTINCT companyid))
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(companyid)
     END AS companyid,
     CASE
-        WHEN COUNT(DISTINCT companyid) = 2 THEN STRING_AGG(company_name, ',')
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', COLLECT_LIST(DISTINCT company_name))
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(company_name)
     END AS company_name,
     CASE
-        WHEN COUNT(DISTINCT companyid) = 2 THEN STRING_AGG(abbreviation, ',')
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', COLLECT_LIST(DISTINCT abbreviation))
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(abbreviation)
     END AS abbreviation,
 procedureid
@@ -78,7 +78,7 @@ FROM
     companies_procedures_names
 GROUP BY
     procedureid 
-    order by companyid
+    order by procedureid,companyid
 '''
 
 
