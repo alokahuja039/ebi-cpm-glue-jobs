@@ -108,6 +108,20 @@ companyassignments_completed = spark_data_t.sparkSqlQuery(query=sql_proce_relati
                                                "procedures":procedures_ddf},
                                       transformation_ctx="merge_procedures")
 
+
+sql_traning_log_clean ='''select *
+from (select row_number() over
+(PARTITION BY procedureid, trainingdate, employeeid order by procedureid, trainingdate, employeeid,
+ cast(concat(year,'-',month,'-',day) as date) desc)
+ as rownum,* from traininglog) as a
+where a.rownum = 1 and trainingdate is not null'''
+
+
+traning_log_clean= spark_data_t.sparkSqlQuery(query=sql_traning_log_clean,
+                                      mapping={
+                                               "traininglog":traininglog_ddf},
+                                      transformation_ctx="completed_data_transformation")
+
 sql_adapt_to_alchemy='''
 select 
 procedure_name as parent,
@@ -131,7 +145,7 @@ t.day from traininglog t inner join companyassignments_completed ca on t.procedu
 
 completed_data_transformation= spark_data_t.sparkSqlQuery(query=sql_adapt_to_alchemy,
                                       mapping={"companyassignments_completed": companyassignments_completed,
-                                               "traininglog":traininglog_ddf},
+                                               "traininglog":traning_log_clean},
                                       transformation_ctx="completed_data_transformation")
 
 get_upload_data=GetAndUploadData(glue_job, {}, {})
