@@ -92,7 +92,7 @@ select companyid,
 company_name,
 abbreviation, 
 procedureid,
-procedure_name,
+name as procedure_name,
 p.year,
 p.month,
 p.day
