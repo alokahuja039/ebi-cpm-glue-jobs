@@ -64,7 +64,7 @@ merge_rows_both_company='''SELECT
     CASE
         WHEN COUNT(DISTINCT companyid) = 2 THEN STRING_AGG(companyid, ',')
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(companyid)
-    END AS companyid
+    END AS companyid,
     CASE
         WHEN COUNT(DISTINCT companyid) = 2 THEN STRING_AGG(company_name, ',')
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(company_name)
@@ -73,12 +73,13 @@ merge_rows_both_company='''SELECT
         WHEN COUNT(DISTINCT companyid) = 2 THEN STRING_AGG(abbreviation, ',')
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(abbreviation)
     END AS abbreviation,
-procedureid,
+procedureid
 FROM
     companies_procedures_names
 GROUP BY
     procedureid 
-order by companyid'''
+    order by companyid
+'''
 
 
 companies_procedures_names = spark_data_t.sparkSqlQuery(query=merge_rows_both_company,
