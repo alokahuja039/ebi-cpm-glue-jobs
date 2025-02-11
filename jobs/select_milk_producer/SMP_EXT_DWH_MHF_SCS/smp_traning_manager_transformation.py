@@ -81,7 +81,7 @@ GROUP BY
 order by companyid'''
 
 
-companies_procedures_names = spark_data_t.sparkSqlQuery(query=sql_join_company,
+companies_procedures_names = spark_data_t.sparkSqlQuery(query=merge_rows_both_company,
                                       mapping={"companies_procedures_names": companies_procedures_names},
                                       transformation_ctx="join_companies")
 
