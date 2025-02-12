@@ -62,15 +62,15 @@ companies_procedures_names = spark_data_t.sparkSqlQuery(query=sql_join_company,
 
 merge_rows_both_company='''SELECT
     CASE
-        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', COLLECT_LIST(DISTINCT companyid))
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', SORT_ARRAY(COLLECT_LIST(DISTINCT companyid)))
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(companyid)
     END AS companyid,
     CASE
-        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', COLLECT_LIST(DISTINCT company_name))
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', SORT_ARRAY(COLLECT_LIST(DISTINCT company_name)))
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(company_name)
     END AS company_name,
     CASE
-        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', COLLECT_LIST(DISTINCT abbreviation))
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', SORT_ARRAY(COLLECT_LIST(DISTINCT abbreviation)))
         WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(abbreviation)
     END AS abbreviation,
 procedureid
@@ -152,44 +152,3 @@ get_upload_data=GetAndUploadData(glue_job, {}, {})
 get_upload_data.upload_data_one_file(completed_data_transformation,"smp/data/TrainingManager/courses_historical_compress/","ebi-pro-master-data","historical_coursers.parquet")
 
 glue_job.job.commit()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
