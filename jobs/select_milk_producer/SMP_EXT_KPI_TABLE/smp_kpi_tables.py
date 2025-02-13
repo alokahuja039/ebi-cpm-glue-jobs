@@ -1,6 +1,7 @@
 import sys
 import json
 from datetime import datetime
+import re
 
 from awsglue.utils import getResolvedOptions
 
@@ -19,27 +20,37 @@ glue_job = InitGlueJob(args['JOB_NAME'], args,corrected=True)
 spark = glue_job.spark_session
 logger = glue_job.glue_context.get_logger()
 
-athena = args['from_source']
 master_bucket = args['master_bucket']
-AthenaTable = glue_job.glue_context.create_dynamic_frame.from_catalog(database=athena["database"],
-                                                                      table_name=athena["table_name"],
-                                                                      transformation_ctx=athena["table_name"])
+
+table_mapping = {}
+for table in args['from_source']:
+    AthenaTable = glue_job.glue_context.create_dynamic_frame.from_catalog(database=table["database"],
+                                                                      table_name=table["table_name"],
+                                                                      transformation_ctx=table["table_name"])
+    table_mapping[table['table_name']]=AthenaTable
+    logger.info(f'Querying data from {table["table_name"]} inside {table["database"]}')
 
 data = args['data']
 logger.info(str(data))
 
 for args in data:
-    args = json.loads(args)
     logger.info(str(args))
     args['JOB_NAME'] = job_name
     glue_job.args = args
+    aux_mapping = {key: table_mapping[key] for key in args['data_source']}
     
     spark_data_t=SparkDataTransformation(glue_job.glue_context)
-    logger.info(f'Querying data from {athena["table_name"]} inside {athena["database"]}')
     
-    SqlQuery1 = args['query']
+    #Text from txt file
+    text_df = spark.read.text(args['query'])
+    SqlQuery1 = ' '.join(row['value'] for row in text_df.collect())
+    SqlQuery1 = re.sub('\n',' ',SqlQuery1)
+    SqlQuery1 = re.sub('\s+',' ',SqlQuery1)
+    logger.info(SqlQuery1)
+    
+    #SqlQuery1 = args['query']
     KpiTable = spark_data_t.sparkSqlQuery(query=SqlQuery1,
-                                          mapping={"table_for_kpi": AthenaTable},
+                                          mapping=aux_mapping,
                                           transformation_ctx="kpi_table")  
                                           
     logger.info(f"Data transformed successfully")
