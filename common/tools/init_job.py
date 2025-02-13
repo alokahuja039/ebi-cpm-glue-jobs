@@ -16,6 +16,7 @@ class InitGlueJob:
             conf.set("spark.sql.parquet.int96RebaseModeInWrite", "CORRECTED")
             conf.set("spark.sql.parquet.datetimeRebaseModeInRead", "CORRECTED")
             conf.set("spark.sql.parquet.datetimeRebaseModeInWrite", "CORRECTED")
+            conf.set("spark.debug.maxToStringFields", 10000)
             self.sc = SparkContext(conf=conf)
         else:
             self.sc = SparkContext()
