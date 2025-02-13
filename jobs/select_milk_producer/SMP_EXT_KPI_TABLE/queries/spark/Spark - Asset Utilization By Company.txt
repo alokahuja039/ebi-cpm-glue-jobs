@@ -36,10 +36,10 @@ SELECT
     date(`production date`) as date, 
     (`run time hours`/calendar_time)* 100 as value,
     company,
-    `run time minutes`,
-    `labor minutes`,
-    `run time hours`,
-    `labor hours`,
+    `run time minutes` as run_time_minutes,
+    `labor minutes` as labor_minutes,
+    `run time hours` as run_time_hours,
+    `labor hours` as labor_hours,
     calendar_time
 FROM 
     kpi_asset_ut_by_faci

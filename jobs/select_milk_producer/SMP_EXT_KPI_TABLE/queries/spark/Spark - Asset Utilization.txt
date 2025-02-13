@@ -34,10 +34,10 @@ kpi_asset_ut AS (
 SELECT
     date(`production date`) AS date, 
     (`run time hours` / calendar_time) * 100 AS value,
-    `run time minutes`,
-    `labor minutes`,
-    `run time hours`,
-    `labor hours`,
+    `run time minutes` as run_time_minutes,
+    `labor minutes` as labor_minutes,
+    `run time hours` as run_time_hours,
+    `labor hours` as labor_hours,
     calendar_time
 FROM 
     kpi_asset_ut
