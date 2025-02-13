@@ -1,0 +1,37 @@
+WITH month_series AS (
+    SELECT 
+        add_months(DATE '2024-01-01', n) AS month_start,
+        add_months(DATE '2024-01-01', n + 1) AS month_end
+    FROM (
+        SELECT explode(sequence(0, CAST(months_between(current_date(), DATE '2024-01-01') AS INT)-1)) AS n
+    )
+),
+total_counts AS (
+    SELECT 
+        ms.month_start,
+        add_months(ms.month_start, 1) AS month_end,
+        COUNT(CASE WHEN e.training_start_date >= ms.month_start 
+                    AND e.training_start_date < ms.month_end
+                    AND e.user_score >= e.passing_score 
+              THEN 1 END) AS success,
+        COUNT(CASE WHEN e.training_start_date >= ms.month_start 
+                    AND e.training_start_date < ms.month_end
+              THEN 1 END) AS total
+    FROM 
+        month_series ms
+    LEFT JOIN 
+        table_for_kpi e ON e.training_end_date < ms.month_end
+    GROUP BY 
+        ms.month_start
+)
+SELECT 
+    month_start AS month,
+    (CAST(success AS DOUBLE) / CAST(total AS DOUBLE)) * 100 AS kpi,
+    success,
+    total
+FROM 
+    total_counts
+WHERE 
+    total > 0
+ORDER BY
+    month_start

@@ -1,0 +1,45 @@
+WITH month_series AS (
+    SELECT 
+        date_add('month', n, DATE '2023-01-01') AS month_start,
+        date_add('month', n + 1, DATE '2023-01-01') AS month_end
+    FROM 
+        UNNEST(sequence(0, date_diff('month', DATE '2023-01-01', CURRENT_DATE)-1)) AS t(n)
+),
+total_counts AS (
+    SELECT 
+        ms.month_start,
+        date_add('month', 1, ms.month_start) AS month_end,e.company,
+        COUNT(CASE WHEN e.hire_date < ms.month_end AND 
+        (e.termination_date IS NULL OR e.termination_date >= ms.month_end) THEN 1 END) AS total_employee_end_month,
+        COUNT(CASE WHEN e.hire_date <= ms.month_start AND 
+        (e.termination_date IS NULL OR e.termination_date > ms.month_start) THEN 1 END) AS total_employee_init_date,
+        COUNT(CASE WHEN e.hire_date < ms.month_end AND e.hire_date >= ms.month_start THEN 1 END) AS new_hires
+    FROM 
+        month_series ms
+    LEFT JOIN 
+        smp_workday_master.active_employee_history e ON 
+        e.hire_date <= ms.month_end
+    WHERE
+        e.company NOT IN ('Farmers Select LLC (FS)','Select Services (SS)')
+    GROUP BY 
+        ms.month_start, e.company
+)
+SELECT 
+    month_start as date,
+    CASE
+        WHEN total_employee_init_date > 0 THEN 
+            ( (CAST(total_employee_end_month AS double) - CAST(new_hires AS double)) / 
+            CAST(total_employee_init_date AS double) ) * 100
+        ELSE 
+            0  
+    END AS value,
+    company,
+    new_hires,
+    total_employee_end_month,
+    total_employee_init_date
+FROM 
+    total_counts
+WHERE 
+    total_employee_init_date IS NOT NULL
+ORDER BY
+    month_start, company;

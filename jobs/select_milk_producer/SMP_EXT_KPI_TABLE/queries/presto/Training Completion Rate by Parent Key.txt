@@ -1,0 +1,39 @@
+WITH month_series AS (
+    SELECT 
+        date_add('month', n, DATE '2024-01-01') AS month_start,
+        date_add('month', n + 1, DATE '2024-01-01') AS month_end
+    FROM 
+        UNNEST(sequence(0, date_diff('month', DATE '2024-01-01', CURRENT_DATE))) AS t(n)
+),
+total_counts AS (
+    SELECT 
+        ms.month_start,
+        date_add('month', 1, ms.month_start) AS month_end,
+        e.parent_key, 
+        COUNT(CASE WHEN e.training_start_date >= ms.month_start 
+                    AND e.training_start_date <= ms.month_end
+                    AND e.user_score >= e.passing_score 
+              THEN 1 END) AS success,
+        COUNT(CASE WHEN e.training_start_date >= ms.month_start 
+                    AND e.training_start_date <= ms.month_end
+                    THEN 1 END) AS total
+    FROM 
+        month_series ms
+    LEFT JOIN 
+        smp_alchemy_master.courses_historical e ON e.training_end_date <= ms.month_end
+    GROUP BY 
+        ms.month_start, e.parent_key 
+)
+SELECT 
+    month_start, 
+    month_end,
+    parent_key,
+    (cast(success as double)/cast(total as double))*100 as kpi,
+    success, 
+    total
+FROM 
+    total_counts
+WHERE 
+    total > 0
+ORDER BY
+    month_start, parent_key

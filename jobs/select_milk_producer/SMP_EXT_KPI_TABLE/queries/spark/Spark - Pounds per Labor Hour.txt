@@ -67,7 +67,5 @@ SELECT
     eaches
 FROM 
     kpi_pound_per_labor_week
-WHERE
-    week_prod_date >= date('2024-10-01')
 ORDER BY 
     week_prod_date

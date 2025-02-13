@@ -119,8 +119,6 @@ FROM
     kpi_counts_types_week 
 WHERE 
     `routing no` in ('CAN 1','CAN 2','CAN 3') 
-AND
-    semana_inicio >= date('2024-10-01')
 GROUP BY 
     semana_inicio
 ORDER BY 
