@@ -1,0 +1,20 @@
+WITH kpi_cpp_by_loc AS 
+(
+SELECT
+    date_format(`production date`, 'yyyy-MM') AS month_year,
+    SUM(eaches) AS total_eaches,
+    SUM(cost) AS total_cost,
+    company,
+    location
+FROM
+    item_ledger
+WHERE
+    (`entry type` = 'Output') AND
+    (CAST(`production date` AS date) >= CAST('2023-01-01' AS date))
+GROUP BY
+    date_format(`production date`, 'yyyy-MM'),
+    company, 
+    location
+ORDER BY
+    month_year ASC
+)
