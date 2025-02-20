@@ -26,6 +26,6 @@ SELECT
 FROM 
     kpi_cpp_by_loc 
 GROUP BY 
-    month_year
+    month_year, company
 ORDER BY 
-    month_year
+    month_year, company
