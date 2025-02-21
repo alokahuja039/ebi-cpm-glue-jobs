@@ -31,12 +31,10 @@ procedures_ddf = glueContext.create_dynamic_frame.from_catalog(database="smp_pro
 
 traininglog_ddf = glueContext.create_dynamic_frame.from_catalog(database="smp_pro_mhf_scs_training_master", table_name="traininglog", transformation_ctx="traininglog_table")
 
-
-
 sql_query_clean_procedures='''
 select *
 from (select row_number() over
-(PARTITION BY procedureid order by companyid,procedureid,
+(PARTITION BY companyid,procedureid order by companyid,procedureid,
  cast(concat(year,'-',month,'-',day) as date) desc)
  as rownum,* from companyassignments) as a
 where a.rownum = 1
@@ -45,39 +43,84 @@ companyassignments_cleaned = spark_data_t.sparkSqlQuery(query=sql_query_clean_pr
                                       mapping={"companyassignments": companyassignments_ddf},
                                       transformation_ctx="clean_procedures")
 
-sql_proce_relation='''
-select p.id as procedureid,
-name as procedure_name,
- companyid,
- p.year,
- p.month,
- p.day 
- from procedures  p
-  inner join companyassignments_cleaned ca 
-  on p.id = ca.procedureid 
 
-'''
-
-companyassignments_pname = spark_data_t.sparkSqlQuery(query=sql_proce_relation,
-                                      mapping={"companyassignments_cleaned": companyassignments_cleaned,
-                                               "procedures":procedures_ddf},
-                                      transformation_ctx="merge_procedures")
 sql_join_company='''select c.id as companyid,
 c.name as company_name,
 abbreviation, 
 procedureid,
-procedure_name,
 ca.year,
 ca.month,
 ca.day
  from companies c inner
-  join companyassignments_pname ca on c.id =ca.companyid '''
+  join companyassignments ca on c.id =ca.companyid '''
 
 
-companyassignments_completed = spark_data_t.sparkSqlQuery(query=sql_join_company,
-                                      mapping={"companyassignments_pname": companyassignments_pname,
+companies_procedures_names = spark_data_t.sparkSqlQuery(query=sql_join_company,
+                                      mapping={"companyassignments": companyassignments_cleaned,
                                                "companies":companies_ddf},
                                       transformation_ctx="join_companies")
+
+merge_rows_both_company='''SELECT
+    CASE
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', SORT_ARRAY(COLLECT_LIST(DISTINCT companyid)))
+        WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(companyid)
+    END AS companyid,
+    CASE
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', SORT_ARRAY(COLLECT_LIST(DISTINCT company_name)))
+        WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(company_name)
+    END AS company_name,
+    CASE
+        WHEN COUNT(DISTINCT companyid) = 2 THEN CONCAT_WS(',', SORT_ARRAY(COLLECT_LIST(DISTINCT abbreviation)))
+        WHEN COUNT(DISTINCT companyid) = 1 THEN MIN(abbreviation)
+    END AS abbreviation,
+procedureid
+FROM
+    companies_procedures_names
+GROUP BY
+    procedureid 
+    order by procedureid,companyid
+'''
+
+
+companies_procedures_names = spark_data_t.sparkSqlQuery(query=merge_rows_both_company,
+                                      mapping={"companies_procedures_names": companies_procedures_names},
+                                      transformation_ctx="join_companies")
+
+
+
+sql_proce_relation='''
+select companyid,
+company_name,
+abbreviation, 
+procedureid,
+name as procedure_name,
+p.year,
+p.month,
+p.day
+ from procedures  p
+  inner join companies_procedures_names ca 
+  on p.id = ca.procedureid 
+
+'''
+
+companyassignments_completed = spark_data_t.sparkSqlQuery(query=sql_proce_relation,
+                                      mapping={"companies_procedures_names": companies_procedures_names,
+                                               "procedures":procedures_ddf},
+                                      transformation_ctx="merge_procedures")
+
+
+sql_traning_log_clean ='''select *
+from (select row_number() over
+(PARTITION BY procedureid, trainingdate, employeeid order by procedureid, trainingdate, employeeid,
+ cast(concat(year,'-',month,'-',day) as date) desc)
+ as rownum,* from traininglog) as a
+where a.rownum = 1 and trainingdate is not null'''
+
+
+traning_log_clean= spark_data_t.sparkSqlQuery(query=sql_traning_log_clean,
+                                      mapping={
+                                               "traininglog":traininglog_ddf},
+                                      transformation_ctx="completed_data_transformation")
 
 sql_adapt_to_alchemy='''
 select 
@@ -102,51 +145,10 @@ t.day from traininglog t inner join companyassignments_completed ca on t.procedu
 
 completed_data_transformation= spark_data_t.sparkSqlQuery(query=sql_adapt_to_alchemy,
                                       mapping={"companyassignments_completed": companyassignments_completed,
-                                               "traininglog":traininglog_ddf},
+                                               "traininglog":traning_log_clean},
                                       transformation_ctx="completed_data_transformation")
 
 get_upload_data=GetAndUploadData(glue_job, {}, {})
 get_upload_data.upload_data_one_file(completed_data_transformation,"smp/data/TrainingManager/courses_historical_compress/","ebi-pro-master-data","historical_coursers.parquet")
 
 glue_job.job.commit()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

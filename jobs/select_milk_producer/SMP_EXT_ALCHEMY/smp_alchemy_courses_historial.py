@@ -38,7 +38,21 @@ dm_student_detail = glueContext.create_dynamic_frame.from_catalog(database="smp_
 
 courses_historical_table_df = glueContext.create_dynamic_frame.from_catalog(database="smp_alchemy_master",
                                                                             table_name="courses_historical",
-                                                                            transformation_ctx="dm_student_detail_table")
+                                                                       transformation_ctx="dm_student_detail_table")
+
+
+sql_clean_lp_report ='''select *
+from (select row_number() over
+(PARTITION BY activity_title, training_start_date, student_key, parent_key order by activity_title, training_start_date, student_key, parent_key,
+ cast(concat(year,'-',month,'-',day) as date) desc)
+ as rownum,* from dm_lp_report) as a
+where a.rownum = 1 and training_start_date is not null'''
+
+
+dm_lp_report = spark_data_t.sparkSqlQuery(query=sql_clean_lp_report,
+                                      mapping={"dm_lp_report": dm_lp_report
+                                               },
+                                      transformation_ctx="dm_lp_report_clean_table")
 
 # Script generated for node active_employee_clean
 SqlQuery1 = '''
