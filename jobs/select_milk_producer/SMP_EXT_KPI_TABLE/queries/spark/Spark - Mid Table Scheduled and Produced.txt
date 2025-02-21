@@ -76,9 +76,7 @@ production_order_item AS
    FROM
      (production_order
    LEFT JOIN item ON (production_order.`itemid` = Item.`dw_id`))
-),
-kpi_counts_types AS 
-(
+)
    SELECT
      po.`ProductionOrderID`
    , po.`production date`
@@ -99,4 +97,3 @@ kpi_counts_types AS
       GROUP BY `ProductionOrderID`, company
    )  count_po ON (po.`ProductionOrderID` = count_po.`ProductionOrderID`) AND (po.company = count_po.company))
    INNER JOIN production_order_item poi ON (po.ProductionOrderID = poi.dw_id) AND (po.company = count_po.company))
-)

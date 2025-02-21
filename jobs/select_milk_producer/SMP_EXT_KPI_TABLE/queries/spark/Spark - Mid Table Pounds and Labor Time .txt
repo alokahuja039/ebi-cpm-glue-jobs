@@ -41,9 +41,7 @@ kpi_asset_ut AS
    FROM
      production_time_sum
    GROUP BY `production date`, company
-),
-labor_and_pounds_per_day AS
-(
+)
    SELECT
    pos_.`production date`
    , lhw.labor_hours
@@ -52,5 +50,5 @@ labor_and_pounds_per_day AS
    , pos_.eaches
    FROM
      (kpi_asset_ut lhw
-   INNER JOIN production_output_week pow_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pow_.company))
-) 
+   INNER JOIN production_output_sum pos_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pos_.company))
+
