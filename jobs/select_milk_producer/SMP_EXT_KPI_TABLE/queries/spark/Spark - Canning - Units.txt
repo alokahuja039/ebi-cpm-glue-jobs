@@ -1,0 +1,125 @@
+WITH production_output_per_day AS 
+(
+   SELECT
+     sum(eaches) tota_eaches_produced
+   , `production date`
+   , `ProductionOrderID`
+   , `wo number`
+   , `routing no`
+   FROM
+     production_output
+   GROUP BY `production date`, `ProductionOrderID`, `wo number`, `routing no`
+),
+production_order_item AS 
+(
+   SELECT
+     production_order.`dw_id`
+   , production_order.`company`
+   , `wo number`
+   , `quantity`
+   , production_order.`routing no` `routing no o`
+   , production_order.`description` `description_or`
+   , `start date`
+   , `end date`
+   , `status`
+   , `location code`
+   , `scheduledruntimemins`
+   , `remaining qty`
+   , production_order.`itemid` `itemid_id`
+   , `scheduled`
+   , Item.`item no`
+   , Item.`description`
+   , `base unit of measure`
+   , `external item no.`
+   , `gen. prod. posting group`
+   , `inventory posting group`
+   , `sales class`
+   , `sales segment`
+   , `sales sub class`
+   , `item status`
+   , `item type`
+   , Item.`customer no`
+   , Item.`customerid`
+   , Item.`blend type`
+   , Item.`vendor no`
+   , `profit center`
+   , `production bom no`
+   , `replenishment system`
+   , Item.`routing no`
+   , `halal`
+   , `gluten free`
+   , `kosher`
+   , `organic`
+   , `bioengineered labeling req'd`
+   , `manufacturer code`
+   , `substitution group code`
+   , `qty. per each`
+   , `qty. per lb`
+   , `manufacturer name`
+   , `qty per pallet (base uom)`
+   , `nsf sport certified`
+   , `dietary supplement`
+   , `last used date`
+   , `gf certifying body`
+   , `exclude bin allergen`
+   , `created at`
+   , `last approved date`
+   , `manufacturerid`
+   , `manufacturer`
+   , `nutritional product`
+   , production_order.`year`
+   , production_order.`month`
+   , production_order.`day`
+   , (`qty. per each` * quantity) eaches
+   , (`qty. per lb` * quantity) lbs_amount
+   FROM
+     (production_order
+   LEFT JOIN item ON (production_order.`itemid` = Item.`dw_id`))
+),
+kpi_counts_types AS 
+(
+   SELECT
+     po.`ProductionOrderID`
+   , po.`production date`
+   , po.`tota_eaches_produced`
+   , po.`wo number`
+   , po.`routing no`
+   , (poi.eaches / count_po.days_count) scheduled_eaches_per_day
+   FROM
+     ((production_output_per_day po
+   INNER JOIN (
+      SELECT
+        `ProductionOrderID`
+      , COUNT(DISTINCT `production date`) days_count
+      FROM
+        production_output_per_day
+      GROUP BY `ProductionOrderID`
+   )  count_po ON (po.`ProductionOrderID` = count_po.`ProductionOrderID`))
+   INNER JOIN production_order_item poi ON (po.ProductionOrderID = poi.dw_id))
+),
+kpi_counts_types_week AS 
+(
+   SELECT
+     date_trunc('week', `production date`) semana_inicio
+   , `routing no`
+   , SUM(tota_eaches_produced) total_eaches_produced
+   , SUM(scheduled_eaches_per_day) total_scheduled_eaches
+   , (SUM(tota_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
+   FROM
+     kpi_counts_types
+   GROUP BY date_trunc('week', `production date`), `routing no`
+   ORDER BY date_trunc('week', `production date`) ASC, `routing no` ASC
+) 
+SELECT
+    semana_inicio as date,
+    SUM(total_eaches_produced)/SUM(total_scheduled_eaches)*100 as value,
+    SUM(total_eaches_produced) AS total_eaches_produced,
+    SUM(total_scheduled_eaches) AS total_scheduled_eaches
+FROM 
+    kpi_counts_types_week 
+WHERE 
+    `routing no` in ('CAN 1','CAN 2','CAN 3') 
+GROUP BY 
+    semana_inicio
+ORDER BY 
+    semana_inicio

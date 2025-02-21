@@ -1,0 +1,69 @@
+WITH "production_output_week" AS 
+(
+   SELECT
+     date_trunc('week', "production date") "week_prod_date"
+   , sum(eaches) eaches
+   FROM
+     production_output
+   GROUP BY date_trunc('week', "production date")
+   ORDER BY date_trunc('week', "production date") ASC
+),
+"production_time_sum" AS 
+(
+   SELECT
+     company
+   , productionlineid
+   , "production line"
+   , "production date"
+   , sum("run time minutes") "run time minutes"
+   , sum("labor minutes") "labor minutes"
+   , (sum("run time minutes") / 60) "run time hours"
+   , (sum("labor minutes") / 60) "labor hours"
+   , 24 calendar_time
+   , productionlinedwid
+   FROM
+     production_time
+   GROUP BY "production line", company, productionlineid, "production line", "production date", productionlinedwid
+),
+"kpi_asset_ut" AS 
+(
+   SELECT
+     "production date"
+   , sum("run time minutes") "run time minutes"
+   , sum("labor minutes") "labor minutes"
+   , sum("run time hours") "run time hours"
+   , sum("labor hours") "labor hours"
+   , sum(calendar_time) calendar_time
+   FROM
+     production_time_sum
+   GROUP BY "production date"
+),
+"labor_hour_week" AS 
+(
+   SELECT
+     date_trunc('week', "production date") semana_inicio
+   , SUM("labor hours") labor_hour
+   , SUM("labor minutes") labor_minu
+   FROM
+     kpi_asset_ut
+   GROUP BY date_trunc('week', "production date")
+   ORDER BY date_trunc('week', "production date") ASC
+),
+"kpi_pound_per_labor_week" AS 
+(
+   SELECT *
+   FROM
+     (labor_hour_week lhw
+   INNER JOIN production_output_week pow_ ON (lhw.semana_inicio = pow_.week_prod_date))
+) 
+
+SELECT 
+    week_prod_date as "date",
+    eaches/labor_hour as "value",
+    labor_hour,
+    labor_minu,
+    eaches
+FROM 
+    kpi_pound_per_labor_week
+ORDER BY 
+    week_prod_date;
