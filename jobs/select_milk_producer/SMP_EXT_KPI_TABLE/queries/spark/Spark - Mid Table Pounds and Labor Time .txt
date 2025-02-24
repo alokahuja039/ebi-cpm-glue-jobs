@@ -43,7 +43,7 @@ kpi_asset_ut AS
    GROUP BY `production date`, company
 )
    SELECT
-   pos_.`production date`
+   pos_.`production date` AS production_date
    , lhw.labor_hours
    , lhw.labor_minutes
    , lhw.company
