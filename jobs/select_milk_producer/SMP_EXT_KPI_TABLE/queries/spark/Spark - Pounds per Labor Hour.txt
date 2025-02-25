@@ -1,5 +1,5 @@
 SELECT 
-    date_trunc('week', production_date) AS date
+    date_trunc('week', production_date) AS date,
     SUM(eaches)/SUM(labor_hours) AS value,
     SUM(labor_hours) AS labor_hour,
     SUM(labor_minutes) AS labor_minu,
