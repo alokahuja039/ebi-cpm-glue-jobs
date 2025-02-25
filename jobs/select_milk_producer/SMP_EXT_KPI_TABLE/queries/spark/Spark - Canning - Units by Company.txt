@@ -1,16 +1,16 @@
 WITH kpi_counts_types_week AS 
 (
    SELECT
-     date_trunc('week', `production date`) semana_inicio
-   , `routing no`
+     date_trunc('week', production_date) semana_inicio
+   , routing_no
    , SUM(tota_eaches_produced) total_eaches_produced
    , SUM(scheduled_eaches_per_day) total_scheduled_eaches
    , (SUM(tota_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
    , company
    FROM
      kpi_counts_types
-   GROUP BY date_trunc('week', `production date`), `routing no` , company
-   ORDER BY date_trunc('week', `production date`) ASC, `routing no` ASC , company
+   GROUP BY date_trunc('week', production_date), routing_no , company
+   ORDER BY date_trunc('week', production_date) ASC, routing_no ASC , company
 ) 
 SELECT
     semana_inicio as date,
@@ -21,7 +21,7 @@ SELECT
 FROM 
     kpi_counts_types_week 
 WHERE 
-    `routing no` in ('CAN 1','CAN 2','CAN 3') 
+    routing_no in ('CAN 1','CAN 2','CAN 3') 
 GROUP BY 
     semana_inicio, company
 ORDER BY 

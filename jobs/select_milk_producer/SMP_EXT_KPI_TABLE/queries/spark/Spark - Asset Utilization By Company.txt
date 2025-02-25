@@ -2,29 +2,29 @@ WITH kpi_asset_ut_by_faci AS
 (
     SELECT
         company,
-        `production date`,
-        sum(`run time minutes`) as `run time minutes` ,
-        sum(`labor minutes`) as `labor minutes`,
-        sum(`run time hours`) as `run time hours` ,
-        sum(`labor hours`) as `labor hours`,
+        production_date ,
+        sum(run_time_minutes) as run_time_minutes ,
+        sum(labor_minutes) as labor_minutes ,
+        sum(run_time_hours) as run_time_hours ,
+        sum(labor_hours) as labor_hours ,
         sum(calendar_time) as calendar_time
     FROM 
         production_time_sum 
     GROUP BY 
-        company,`production date`
+        company, production_date
     ORDER BY 
-    	company,`production date`
+    	company, production_date
 )
 SELECT 
-    date(`production date`) as date, 
-    (`run time hours`/calendar_time)* 100 as value,
+    date(production_date) as date, 
+    (run_time_hours/calendar_time)* 100 as value,
     company,
-    `run time minutes` as run_time_minutes,
-    `labor minutes` as labor_minutes,
-    `run time hours` as run_time_hours,
-    `labor hours` as labor_hours,
+    run_time_minutes,
+    labor_minutes,
+    run_time_hours,
+    labor_hours,
     calendar_time
 FROM 
     kpi_asset_ut_by_faci
 WHERE 
-    dayofweek(`production date`) BETWEEN 2 AND 6
+    dayofweek(production_date) BETWEEN 2 AND 6

@@ -79,10 +79,10 @@ production_order_item AS
 )
    SELECT
      po.`ProductionOrderID`
-   , po.`production date`
+   , po.`production date` as production_date
    , po.`tota_eaches_produced`
-   , po.`wo number`
-   , po.`routing no`
+   , po.`wo number` as wo_number
+   , po.`routing no` as routing_no
    , (poi.eaches / count_po.days_count) scheduled_eaches_per_day
    , poi.company
    FROM
