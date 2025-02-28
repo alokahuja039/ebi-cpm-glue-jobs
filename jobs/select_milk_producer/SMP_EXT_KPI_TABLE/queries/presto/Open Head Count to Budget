@@ -1,0 +1,23 @@
+WITH month_series AS 
+(
+    SELECT 
+        date_add('month', n, DATE '2023-01-01') AS month_start,
+        date_add('month', n + 1, DATE '2023-01-01') AS month_end
+    FROM 
+        UNNEST(sequence(0, date_diff('month', DATE '2023-01-01', CURRENT_DATE)-1)) AS t(n)
+)
+SELECT 
+    ms.month_start as date,
+    COUNT(
+        CASE WHEN e.fill_date > ms.month_end 
+        AND e.recruiting_start_date <= ms.month_start 
+        THEN 1 END
+    ) AS value
+FROM 
+    month_series ms 
+LEFT JOIN 
+    open_positions e ON e.recruiting_start_date < ms.month_end 
+WHERE 
+    e.company2 NOT IN ('Farmers Select LLC (FS)','Select Services (SS)') 
+GROUP BY 
+    ms.month_start
