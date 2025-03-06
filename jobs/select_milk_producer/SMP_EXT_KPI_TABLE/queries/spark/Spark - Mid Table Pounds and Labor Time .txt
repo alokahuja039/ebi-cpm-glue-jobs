@@ -50,5 +50,5 @@ kpi_asset_ut AS
    , pos_.eaches
    FROM
      (kpi_asset_ut lhw
-   INNER JOIN production_output_sum pos_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pos_.company))
+   FULL OUTER JOIN production_output_sum pos_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pos_.company))
 
