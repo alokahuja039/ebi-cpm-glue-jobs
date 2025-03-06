@@ -43,11 +43,21 @@ kpi_asset_ut AS
    GROUP BY `production date`, company
 )
    SELECT
-   pos_.`production date` AS production_date
+   (CASE
+        WHEN lhw.`production date` IS NULL THEN pos_.`production date`
+        WHEN pos_.`production date` IS NULL THEN lhw.`production date`
+        ELSE pos_.`production date`
+        END) as production_date
    , lhw.labor_hours
    , lhw.labor_minutes
-   , lhw.company
+   , (CASE
+        WHEN lhw.company in (NULL, '') THEN pos_.company
+        WHEN pos_.company in (NULL, '') THEN lhw.company
+        ELSE lhw.company
+        END) as company
    , pos_.eaches
+
+
    FROM
      (kpi_asset_ut lhw
    FULL OUTER JOIN production_output_sum pos_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pos_.company))
