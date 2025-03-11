@@ -1,10 +1,19 @@
-WITH month_series AS 
+WITH date_set as
 (
-    SELECT 
-        add_months(DATE '2024-01-01', n) AS month_start,
-        add_months(DATE '2024-01-01', n + 1) AS month_end 
-    FROM 
-        (SELECT explode(sequence(0, CAST(months_between(current_date(), DATE '2024-01-01') AS INT)-1)) AS n)
+    SELECT DATE_FORMAT(DATE_TRUNC('month', MIN(training_start_date)), 'yyyy-MM-01') AS first_of_month
+    FROM courses_historical_compress
+),
+
+month_series AS
+(
+SELECT
+    ADD_MONTHS(CAST(first_of_month AS DATE), n) AS month_start,
+    ADD_MONTHS(CAST(first_of_month AS DATE), n + 1) AS month_end
+FROM
+    date_set
+CROSS JOIN
+    (SELECT SEQUENCE(0, MONTHS_BETWEEN(CURRENT_DATE(), CAST(first_of_month AS DATE))) AS seq) AS seq_table
+LATERAL VIEW EXPLODE(seq_table.seq) AS n
 ),
 total_counts AS 
 (
