@@ -1,6 +1,6 @@
 WITH date_set as
 (
-    SELECT DATE_FORMAT(DATE_TRUNC('month', MIN(training_start_date)), 'yyyy-MM-01') AS first_of_month
+    SELECT DATE_FORMAT(DATE_TRUNC('month', MIN(hire_date)), 'yyyy-MM-01') AS first_of_month
     FROM active_employee_compress
 ),
 
