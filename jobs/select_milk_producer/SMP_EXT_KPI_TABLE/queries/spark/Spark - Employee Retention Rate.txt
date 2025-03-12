@@ -11,8 +11,10 @@ SELECT
     ADD_MONTHS(CAST(first_of_month AS DATE), n + 1) AS month_end
 FROM
     date_set
-CROSS JOIN
-    (SELECT SEQUENCE(0, MONTHS_BETWEEN(CURRENT_DATE(), CAST(first_of_month AS DATE))) AS seq) AS seq_table
+CROSS JOIN (
+    SELECT SEQUENCE(0, CAST(MONTHS_BETWEEN(CURRENT_DATE(), CAST(first_of_month AS DATE)) AS INT)) AS seq
+    FROM date_set
+) AS seq_table
 LATERAL VIEW EXPLODE(seq_table.seq) AS n
 ),
 
