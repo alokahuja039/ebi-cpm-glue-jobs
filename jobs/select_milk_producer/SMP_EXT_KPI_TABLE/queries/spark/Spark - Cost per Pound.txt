@@ -1,5 +1,5 @@
 SELECT 
-    month_year as date,
+    date_format(month_year, 'yyyy-MM-dd') as date,
     (sum(total_cost)/sum(total_eaches)) as value
 FROM 
     kpi_cpp_by_loc 
