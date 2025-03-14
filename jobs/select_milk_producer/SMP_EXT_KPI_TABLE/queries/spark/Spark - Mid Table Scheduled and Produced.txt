@@ -71,8 +71,8 @@ production_order_item AS
    , production_order.`year`
    , production_order.`month`
    , production_order.`day`
-   , (`qty. per each` * quantity) eaches
-   , (`qty. per lb` * quantity) lbs_amount
+   , (  cast(quantity as double)/cast(`qty. per each` as double)) eaches
+   , (  cast(quantity as double)/ cast(`qty. per lb` as double)) lbs_amount
    FROM
      (production_order
    LEFT JOIN item ON (production_order.`itemid` = Item.`dw_id`))
