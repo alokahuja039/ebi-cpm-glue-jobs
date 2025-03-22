@@ -115,6 +115,9 @@ for args in data:
             # Reshape the DataFrame to long format
             df = df.filter(df[f'{sheet} Metric'].isNotNull())
             df = df.filter(~col(f'{sheet} Metric').contains("None"))
+            df = df.select(
+                col(f'{sheet} Metric').alias(re.sub("[^0-9a-zA-Z$]+", "_", f'{sheet} Metric')))
+
             melted_df = df.select(f'`{sheet} Metric`', *pivot_categories) \
                 .to_pandas_on_spark() \
                 .set_index(f'{sheet} Metric') \
