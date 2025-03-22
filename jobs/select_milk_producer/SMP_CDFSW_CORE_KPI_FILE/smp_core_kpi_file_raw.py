@@ -44,8 +44,7 @@ def convert_date(value):
         return value
 
 
-frequency_dataframes = {
-}
+
 data = [
     {"files_to_merge": [
         {
@@ -65,78 +64,83 @@ data = [
         "output": {"bucket_name": "ebi-pro-config-data",
                    "output_path": "smp/data/core_kpi_file/"}}]
 for args in data:
+    frequency_dataframes = {
+    }
     # args = json.loads(args)
     logger.info(str(args))
+    files_to_merge=args['files_to_merge']
+    merged_file_output=args['output']
     args['JOB_NAME'] = job_name
     glue_job.args = args
-    excel_file_path = f"s3://{args['bucket_name']}/{args['from_source']}"
-    company_sheet = "Company Location for Workbook"
-    sheets = ['Weekly', 'Monthly']
-    df = spark.read.format("com.crealytics.spark.excel") \
-        .option("dataAddress", f"'{company_sheet}'!A1") \
-        .option("header", "false") \
-        .option("useHeader", "false") \
-        .option("inferSchema", "true") \
-        .load(excel_file_path)
-    df.show()
-    company_name = df.collect()[0][0]
-    # print(f"Texto en la celda combinada: {company_name}")
-    for sheet in sheets:
+    for file in files_to_merge:
+        excel_file_path = f"s3://{file['bucket_name']}/{file['from_source']}"
+        company_sheet = "Company Location for Workbook"
+        sheets = ['Weekly', 'Monthly']
         df = spark.read.format("com.crealytics.spark.excel") \
-            .option("dataAddress", f"'{sheet}'!A1") \
+            .option("dataAddress", f"'{company_sheet}'!A1") \
             .option("header", "false") \
             .option("useHeader", "false") \
             .option("inferSchema", "true") \
             .load(excel_file_path)
-
-        # print(f"Texto sheet: {sheet}")
-        # Extract the column headers from the first row
-        header_row = df.first()
-        new_column_names = [str(convert_date(c)) for c in header_row]
-        # print("Original columns:", df.columns)
-        df = spark.createDataFrame(df.tail(df.count() - 1), df.schema)
-
-        select_expr = [f"`{old}` as `{new}`" for old, new in zip(df.columns, new_column_names)]
-        df = df.selectExpr(*select_expr)
-        print("Original new:", df.columns)
-        # df.show()
-        pivot_categories = df.columns[3:]  # Date columns
-
-        for column in pivot_categories:
-            df = df.withColumn(
-                column,
-                col(column).cast("double")
-            )
         df.show()
-        # Reshape the DataFrame to long format
-        df = df.filter(df[f'{sheet} Metric'].isNotNull())
-        df = df.filter(~col(f'{sheet} Metric').contains("None"))
-        melted_df = df.select(f'`{sheet} Metric`', *pivot_categories) \
-            .to_pandas_on_spark() \
-            .set_index(f'{sheet} Metric') \
-            .T \
-            .reset_index() \
-            .to_spark()
-        print("nuevo dataframe")
-        for column in melted_df.columns[1:]:
+        company_name = df.collect()[0][0]
+        # print(f"Texto en la celda combinada: {company_name}")
+        for sheet in sheets:
+            df = spark.read.format("com.crealytics.spark.excel") \
+                .option("dataAddress", f"'{sheet}'!A1") \
+                .option("header", "false") \
+                .option("useHeader", "false") \
+                .option("inferSchema", "true") \
+                .load(excel_file_path)
 
-            kpi_name = column
-            kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
-                                                                                                  lit(company_name))
-            key_name = f'`{kpi_name}_{sheet}`'
-            if not frequency_dataframes.get(key_name):
-                frequency_dataframes[key_name] = [kpi_df]
-            else:
-                frequency_dataframes[key_name].append(kpi_df)
+            # print(f"Texto sheet: {sheet}")
+            # Extract the column headers from the first row
+            header_row = df.first()
+            new_column_names = [str(convert_date(c)) for c in header_row]
+            # print("Original columns:", df.columns)
+            df = spark.createDataFrame(df.tail(df.count() - 1), df.schema)
 
-# Combine dataframes per frequency into single dataframes
-for freq, dfs in frequency_dataframes.items():
-    if dfs:
-        unified_df = reduce(lambda a, b: a.union(b), dfs)
-        frequency_dataframes[freq] = unified_df
-        # Save or further process
-        output_path = f"smp/data/core_kpi_file/{freq.replace('`', '')}/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
-        get_upload_data = GetAndUploadData(glue_job, {}, {})
-        unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
-        get_upload_data.upload_data_one_file(unified_df, output_path, "ebi-pro-raw-data",
-                                             f"{freq.replace('`', '')}.parquet")
+            select_expr = [f"`{old}` as `{new}`" for old, new in zip(df.columns, new_column_names)]
+            df = df.selectExpr(*select_expr)
+            print("Original new:", df.columns)
+            # df.show()
+            pivot_categories = df.columns[3:]  # Date columns
+
+            for column in pivot_categories:
+                df = df.withColumn(
+                    column,
+                    col(column).cast("double")
+                )
+            df.show()
+            # Reshape the DataFrame to long format
+            df = df.filter(df[f'{sheet} Metric'].isNotNull())
+            df = df.filter(~col(f'{sheet} Metric').contains("None"))
+            melted_df = df.select(f'`{sheet} Metric`', *pivot_categories) \
+                .to_pandas_on_spark() \
+                .set_index(f'{sheet} Metric') \
+                .T \
+                .reset_index() \
+                .to_spark()
+            print("nuevo dataframe")
+            for column in melted_df.columns[1:]:
+
+                kpi_name = column
+                kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
+                                                                                                      lit(company_name))
+                key_name = f'`{kpi_name}_{sheet}`'
+                if not frequency_dataframes.get(key_name):
+                    frequency_dataframes[key_name] = [kpi_df]
+                else:
+                    frequency_dataframes[key_name].append(kpi_df)
+
+    # Combine dataframes per frequency into single dataframes
+    for freq, dfs in frequency_dataframes.items():
+        if dfs:
+            unified_df = reduce(lambda a, b: a.union(b), dfs)
+            frequency_dataframes[freq] = unified_df
+            # Save or further process
+            output_path = f"{merged_file_output['output_path']}{freq.replace('`', '')}/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
+            get_upload_data = GetAndUploadData(glue_job, {}, {})
+            unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
+            get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
+                                                 f"{freq.replace('`', '')}.parquet")
