@@ -118,7 +118,7 @@ for args in data:
         for column in melted_df.columns[1:]:
 
             kpi_name = column
-            kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as kpi']).withColumn("Company",
+            kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
                                                                                                 lit(company_name))
             key_name = f'`{kpi_name}_{sheet}`'
             if not frequency_dataframes.get(key_name):
@@ -132,10 +132,8 @@ for freq, dfs in frequency_dataframes.items():
         unified_df = reduce(lambda a, b: a.union(b), dfs)
         frequency_dataframes[freq] = unified_df
         # Save or further process
-        output_path = f"smp/data/output/{freq.replace('`','')}/"
+        output_path = f"smp/data/core_kpi_file/{freq.replace('`','')}/"
         get_upload_data = GetAndUploadData(glue_job, {}, {})
         unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
         get_upload_data.upload_data_one_file(unified_df, output_path, "ebi-pro-master-data",
                                              f"{freq.replace('`','')}.parquet")
-
-        # Escribe en el catálogo de datos de Glue o en S3/parquet
