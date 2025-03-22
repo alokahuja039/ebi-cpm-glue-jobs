@@ -46,27 +46,30 @@ def convert_date(value):
 
 frequency_dataframes = {
 }
-data = [{
-    "from_source": "s3://ebi-pro-config-data/smp/tmp/data/KPIS/Retail Butter KPIs_CDF Southwest.xlsx",
-    "bucket_name": "ebi-pro-config-data"
-},
-    {
-        "from_source": "s3://ebi-pro-config-data/smp/tmp/data/KPIS/Select Core KPIs_CDF Coopersville_v7.xlsx",
-        "bucket_name": "ebi-pro-config-data"
-    },
+data = [
+    {"files_to_merge": [
+        {
+            "from_source": "smp/tmp/data/KPIS/Retail Butter KPIs_CDF Southwest.xlsx",
+            "bucket_name": "ebi-pro-config-data"
+        },
+        {
+            "from_source": "smp/tmp/data/KPIS/Select Core KPIs_CDF Coopersville_v7.xlsx",
+            "bucket_name": "ebi-pro-config-data"
+        },
 
-    {
-        "from_source": "s3://ebi-pro-config-data/smp/tmp/data/KPIS/Select Core KPIs_CDF Southwest_v7.xlsx",
-        "bucket_name": "ebi-pro-config-data"
-    }
-]
+        {
+            "from_source": "smp/tmp/data/KPIS/Select Core KPIs_CDF Southwest_v7.xlsx",
+            "bucket_name": "ebi-pro-config-data"
+        }
+    ],
+        "output": {"bucket_name": "ebi-pro-config-data",
+                   "output_path": "smp/data/core_kpi_file/"}}]
 for args in data:
     # args = json.loads(args)
     logger.info(str(args))
     args['JOB_NAME'] = job_name
     glue_job.args = args
-    excel_file_path = args['from_source']
-    master_bucket = args['bucket_name']
+    excel_file_path = f"s3://{args['bucket_name']}/{args['from_source']}"
     company_sheet = "Company Location for Workbook"
     sheets = ['Weekly', 'Monthly']
     df = spark.read.format("com.crealytics.spark.excel") \
@@ -119,7 +122,7 @@ for args in data:
 
             kpi_name = column
             kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
-                                                                                                lit(company_name))
+                                                                                                  lit(company_name))
             key_name = f'`{kpi_name}_{sheet}`'
             if not frequency_dataframes.get(key_name):
                 frequency_dataframes[key_name] = [kpi_df]
@@ -132,8 +135,8 @@ for freq, dfs in frequency_dataframes.items():
         unified_df = reduce(lambda a, b: a.union(b), dfs)
         frequency_dataframes[freq] = unified_df
         # Save or further process
-        output_path = f"smp/data/core_kpi_file/{freq.replace('`','')}/"
+        output_path = f"smp/data/core_kpi_file/{freq.replace('`', '')}/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
         get_upload_data = GetAndUploadData(glue_job, {}, {})
         unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
-        get_upload_data.upload_data_one_file(unified_df, output_path, "ebi-pro-master-data",
-                                             f"{freq.replace('`','')}.parquet")
+        get_upload_data.upload_data_one_file(unified_df, output_path, "ebi-pro-raw-data",
+                                             f"{freq.replace('`', '')}.parquet")
