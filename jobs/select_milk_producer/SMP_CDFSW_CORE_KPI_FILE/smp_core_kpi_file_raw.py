@@ -9,7 +9,7 @@ from common.mastering.mastering_process import GetAndUploadMaster
 from common.tools.init_job import InitGlueJob
 from common.process_data.data_process import GetAndUploadData
 from common.tools.data_spark import SparkDataTransformation
-from pyspark.sql.functions import lit, expr, to_date, when, col
+from pyspark.sql.functions import lit, expr, to_date, when, col, regexp_replace
 
 from functools import reduce
 
@@ -61,7 +61,7 @@ data = [
             "bucket_name": "ebi-pro-config-data"
         }
     ],
-        "output": {"bucket_name": "ebi-pro-config-data",
+        "output": {"bucket_name": "ebi-pro-raw-data",
                    "output_path": "smp/data/core_kpi_file/"}}]
 for args in data:
     frequency_dataframes = {
@@ -73,6 +73,7 @@ for args in data:
     args['JOB_NAME'] = job_name
     glue_job.args = args
     for file in files_to_merge:
+        file = json.loads(file)
         excel_file_path = f"s3://{file['bucket_name']}/{file['from_source']}"
         company_sheet = "Company Location for Workbook"
         sheets = ['Weekly', 'Monthly']
@@ -115,8 +116,7 @@ for args in data:
             # Reshape the DataFrame to long format
             df = df.filter(df[f'{sheet} Metric'].isNotNull())
             df = df.filter(~col(f'{sheet} Metric').contains("None"))
-            df = df.select(
-                col(f'{sheet} Metric').alias(re.sub("[^0-9a-zA-Z$]+", "_", f'{sheet} Metric')))
+            df = df.withColumn(f'{sheet} Metric', regexp_replace(f'{sheet} Metric', "[^0-9a-zA-Z$]+", "_"))
 
             melted_df = df.select(f'`{sheet} Metric`', *pivot_categories) \
                 .to_pandas_on_spark() \
