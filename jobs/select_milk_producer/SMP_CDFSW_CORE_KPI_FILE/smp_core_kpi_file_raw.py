@@ -69,18 +69,27 @@ for args in data:
     for sheet in sheets:
         df = spark.read.format("com.crealytics.spark.excel") \
             .option("dataAddress", f"'{sheet}'!A1") \
-            .option("header", "true") \
-            .option("useHeader", "true") \
+            .option("header", "false") \
+            .option("useHeader", "false") \
             .option("inferSchema", "true") \
             .load(excel_file_path)
         print(f"Texto sheet: {sheet}")
+        # Extract the column headers from the first row
+        header_row = df.first()
+        new_column_names = [str(c) for c in header_row]
+        print("Original columns:", df.columns)
+        df = spark.createDataFrame(df.tail(df.count()-1), df.schema)
+
+        select_expr = [f"`{old}` as `{new}`" for old, new in zip(df.columns, new_column_names)]
+        df = df.selectExpr(*select_expr)
+        print("Original new:", df.columns)
         df.show()
         pivot_categories = df.columns[3:]  # Date columns
-
+        pivot_categories = [f"`{colum}`" for colum in pivot_categories]
         # Reshape the DataFrame to long format
-        melted_df = df.select('Metric', *pivot_categories) \
+        melted_df = df.select(f'{sheet} Metric', *pivot_categories) \
             .withColumn("Company", lit(company_name)) \
-            .selectExpr('Metric', 'stack(' + str(len(pivot_categories)) + ', ' +
+            .selectExpr(f'{sheet} Metric', 'stack(' + str(len(pivot_categories)) + ', ' +
                         ', '.join([f"'{col}', `{col}`" for col in pivot_categories]) +
                         ') as (Date, Value)', 'Company')
 
@@ -93,8 +102,8 @@ for freq, dfs in frequency_dataframes.items():
         unified_df = reduce(lambda a, b: a.union(b), dfs)
         frequency_dataframes[freq] = unified_df
         # Save or further process
-        output_path = f"s3://your-bucket/path/to/output/{freq}/"
-        # unified_df.write.mode("overwrite").parquet(output_path)
+        output_path = f"s3://ebi-pro-config-data/smp/data/output/{freq}/"
+        unified_df.write.mode("overwrite").parquet(output_path)
         unified_df.show()  # Or perform any other processing
 
         # Escribe en el catálogo de datos de Glue o en S3/parquet
