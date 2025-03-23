@@ -33,14 +33,11 @@ tdy_day = str(tdy_date.day).zfill(2)
 
 def convert_date(value):
     try:
-        # Attempt to cast as integer for Excel serial date
         serial = int(value)
         return datetime.fromordinal(datetime(1900, 1, 1).toordinal() + serial - 2)
     except ValueError:
-        # If not convertible to int, assume string date format
         return value
     except TypeError:
-        # If not convertible to int, assume string date format
         return value
 
 
@@ -66,14 +63,12 @@ data = [
 for args in data:
     frequency_dataframes = {
     }
-    # args = json.loads(args)
     logger.info(str(args))
     files_to_merge=args['files_to_merge']
     merged_file_output=args['output']
     args['JOB_NAME'] = job_name
     glue_job.args = args
     for file in files_to_merge:
-        file = json.loads(file)
         excel_file_path = f"s3://{file['bucket_name']}/{file['from_source']}"
         company_sheet = "Company Location for Workbook"
         sheets = ['Weekly', 'Monthly']
@@ -95,7 +90,6 @@ for args in data:
                 .load(excel_file_path)
 
             # print(f"Texto sheet: {sheet}")
-            # Extract the column headers from the first row
             header_row = df.first()
             new_column_names = [str(convert_date(c)) for c in header_row]
             # print("Original columns:", df.columns)
@@ -105,7 +99,7 @@ for args in data:
             df = df.selectExpr(*select_expr)
             print("Original new:", df.columns)
             # df.show()
-            pivot_categories = df.columns[3:]  # Date columns
+            pivot_categories = df.columns[3:]
 
             for column in pivot_categories:
                 df = df.withColumn(
@@ -113,7 +107,6 @@ for args in data:
                     col(column).cast("double")
                 )
             df.show()
-            # Reshape the DataFrame to long format
             df = df.filter(df[f'{sheet} Metric'].isNotNull())
             df = df.filter(~col(f'{sheet} Metric').contains("None"))
             df = df.withColumn(f'{sheet} Metric', regexp_replace(f'{sheet} Metric', "[^0-9a-zA-Z$]+", "_"))
@@ -129,19 +122,18 @@ for args in data:
 
                 kpi_name = column
                 kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
-                                                                                                      lit(company_name))
+                                                                                                      lit(company_name)).filter(df[f'value'].isNotNull())
+                kpi_df = kpi_df.filter(kpi_df['value'].isNotNull())
                 key_name = f'`{kpi_name}_{sheet}`'
                 if not frequency_dataframes.get(key_name):
                     frequency_dataframes[key_name] = [kpi_df]
                 else:
                     frequency_dataframes[key_name].append(kpi_df)
 
-    # Combine dataframes per frequency into single dataframes
     for freq, dfs in frequency_dataframes.items():
         if dfs:
             unified_df = reduce(lambda a, b: a.union(b), dfs)
             frequency_dataframes[freq] = unified_df
-            # Save or further process
             output_path = f"{merged_file_output['output_path']}{freq.replace('`', '')}/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
             get_upload_data = GetAndUploadData(glue_job, {}, {})
             unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
