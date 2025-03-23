@@ -122,7 +122,7 @@ for args in data:
 
                 kpi_name = column
                 kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
-                                                                                                      lit(company_name)).filter(df[f'value'].isNotNull())
+                                                                                                      lit(company_name))
                 kpi_df = kpi_df.filter(kpi_df['value'].isNotNull())
                 key_name = f'`{kpi_name}_{sheet}`'
                 if not frequency_dataframes.get(key_name):
