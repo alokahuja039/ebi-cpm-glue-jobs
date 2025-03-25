@@ -1,0 +1,34 @@
+WITH date_set as
+(
+    SELECT DATE_FORMAT(DATE_TRUNC('week', MIN(training_start_date)), 'yyyy-MM-01') AS first_of_week
+    FROM courses_historical_compress
+),
+week_series AS
+(
+SELECT
+    ADD_weeks(CAST(first_of_week AS DATE), n) AS week_start,
+    ADD_weeks(CAST(first_of_week AS DATE), n + 1) AS week_end
+FROM
+    date_set
+CROSS JOIN (
+    SELECT SEQUENCE(0, CAST(weeks_BETWEEN(CURRENT_DATE(), CAST(first_of_week AS DATE)) AS INT)) AS seq
+    FROM date_set
+) AS seq_table
+LATERAL VIEW EXPLODE(seq_table.seq) AS n
+)
+
+SELECT 
+    ms.week_start as date,
+    COUNT(
+        CASE WHEN (e.close_or_fill_date >= ms.week_end OR e.close_or_fill_date IS NULL)
+        AND e.recruiting_start_date < ms.week_end 
+        THEN 1 END
+    ) AS value
+FROM 
+    week_series ms 
+LEFT JOIN 
+    job_requisition e ON e.recruiting_start_date < ms.week_end 
+GROUP BY 
+    ms.week_start
+ORDER BY 
+    ms.week_start
