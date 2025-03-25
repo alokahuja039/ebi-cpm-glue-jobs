@@ -1,0 +1,17 @@
+SELECT
+    date_trunc('month', `production date`) AS month_year,
+    SUM(eaches) AS total_eaches,
+    SUM(cost) AS total_cost,
+    company,
+    location
+FROM
+    item_ledger
+WHERE
+    (`entry type` = 'Output') AND
+    (CAST(`production date` AS date) >= CAST('2023-01-01' AS date))
+GROUP BY
+    date_trunc('month', `production date`),
+    company, 
+    location
+ORDER BY
+    month_year ASC

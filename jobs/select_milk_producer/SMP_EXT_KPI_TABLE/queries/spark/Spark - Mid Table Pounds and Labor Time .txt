@@ -1,0 +1,64 @@
+WITH production_output_sum AS
+(
+    SELECT
+        `production date`,
+        SUM(eaches) AS eaches,
+        company
+    FROM
+        production_output
+    GROUP BY
+        `production date`, company
+    ORDER BY
+        `production date`, company ASC
+),
+production_time_sum AS 
+(
+   SELECT
+     company
+   , productionlineid
+   , `production line`
+   , `production date`
+   , sum(`run time minutes`) `run time minutes`
+   , sum(`labor minutes`) `labor minutes`
+   , (sum(`run time minutes`) / 60) `run time hours`
+   , (sum(`labor minutes`) / 60) `labor hours`
+   , 24 calendar_time
+   , productionlinedwid
+   FROM
+     production_time
+   GROUP BY `production line`, company, productionlineid, `production line`, `production date`, productionlinedwid
+),
+kpi_asset_ut AS 
+(
+   SELECT
+     `production date`
+   , sum(`run time minutes`) run_time_minutes
+   , sum(`labor minutes`) labor_minutes
+   , sum(`run time hours`) run_time_hours
+   , sum(`labor hours`) labor_hours
+   , sum(calendar_time) calendar_time
+   , company
+   FROM
+     production_time_sum
+   GROUP BY `production date`, company
+)
+   SELECT
+   (CASE
+        WHEN lhw.`production date` IS NULL THEN pos_.`production date`
+        WHEN pos_.`production date` IS NULL THEN lhw.`production date`
+        ELSE pos_.`production date`
+        END) as production_date
+   , lhw.labor_hours
+   , lhw.labor_minutes
+   , (CASE
+        WHEN lhw.company in (NULL, '') THEN pos_.company
+        WHEN pos_.company in (NULL, '') THEN lhw.company
+        ELSE lhw.company
+        END) as company
+   , pos_.eaches
+
+
+   FROM
+     (kpi_asset_ut lhw
+   FULL OUTER JOIN production_output_sum pos_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pos_.company))
+

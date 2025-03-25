@@ -1,0 +1,28 @@
+WITH date_set as (
+    SELECT  DATE(DATE_TRUNC('week', MIN(recruiting_start_date))) AS first_of_month
+    FROM job_requisition 
+),
+week_series AS (
+    SELECT
+    date_add('week', n, first_of_month) AS week_start,
+    date_add('week', n + 1, first_of_month) AS week_end
+FROM
+    date_set
+CROSS JOIN
+    UNNEST(sequence(0, date_diff('week', first_of_month, CURRENT_DATE))) AS t(n)
+)
+SELECT 
+    ms.week_start as date,
+    COUNT(
+        CASE WHEN (e.close_or_fill_date >= ms.week_end OR e.close_or_fill_date IS NULL)
+        AND e.recruiting_start_date < ms.week_end 
+        THEN 1 END
+    ) AS value
+FROM 
+    week_series ms 
+LEFT JOIN 
+    job_requisition e ON e.recruiting_start_date < ms.week_end 
+GROUP BY 
+    ms.week_start
+ORDER BY 
+    ms.week_start

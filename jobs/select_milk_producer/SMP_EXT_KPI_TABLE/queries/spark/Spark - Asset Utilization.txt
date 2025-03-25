@@ -1,45 +1,28 @@
-WITH production_time_sum AS 
-(
-   SELECT
-     company
-   , productionlineid
-   , `production line`
-   , `production date`
-   , sum(`run time minutes`) `run time minutes`
-   , sum(`labor minutes`) `labor minutes`
-   , (sum(`run time minutes`) / 60) `run time hours`
-   , (sum(`labor minutes`) / 60) `labor hours`
-   , 24 calendar_time
-   , productionlinedwid
-   FROM
-     production_time
-   GROUP BY `production line`, company, productionlineid, `production line`, `production date`, productionlinedwid
-),
-kpi_asset_ut AS (
+WITH kpi_asset_ut AS (
     SELECT
-        `production date`,
-        sum(`run time minutes`) as `run time minutes` ,
-        sum(`labor minutes`) as `labor minutes`,
-        sum(`run time hours`) as `run time hours` ,
-        sum(`labor hours`) as `labor hours`,
+        production_date,
+        sum(run_time_minutes) as run_time_minutes ,
+        sum(labor_minutes) as labor_minutes ,
+        sum(run_time_hours) as run_time_hours ,
+        sum(labor_hours) as labor_hours ,
         sum(calendar_time) as calendar_time
     FROM 
         production_time_sum 
     GROUP BY 
-    	`production date`
+    	production_date
     ORDER BY 
-    	`production date`
+    	production_date
 )
 
 SELECT
-    date(`production date`) AS date, 
-    (`run time hours` / calendar_time) * 100 AS value,
-    `run time minutes` as run_time_minutes,
-    `labor minutes` as labor_minutes,
-    `run time hours` as run_time_hours,
-    `labor hours` as labor_hours,
+    date(production_date) as date, 
+    (run_time_hours/calendar_time)* 100 as value,
+    run_time_minutes,
+    labor_minutes,
+    run_time_hours,
+    labor_hours,
     calendar_time
 FROM 
     kpi_asset_ut
 WHERE 
-    dayofweek(`production date`) BETWEEN 2 AND 6
+    dayofweek(production_date) BETWEEN 2 AND 6
