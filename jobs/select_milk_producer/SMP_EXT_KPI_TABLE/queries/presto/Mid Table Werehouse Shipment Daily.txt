@@ -1,0 +1,16 @@
+select 
+    "posting date" as posting_date,
+    company,
+    customerid,
+    sum("expected freight") as total_expected_freight,
+    sum("actual freight") as total_actual_freight,
+    sum("freight charge") as total_freight_charge,
+    sum(case when "is truck load"='1' then 1 else 0 end) as total_truck_loads,
+    count(*) as total_shipments,
+    sum(pallets) as total_pallets
+from 
+    posted_warehouse_shipment_header
+group by 
+    "posting date",company,customerid
+order by 
+    "posting date",company,customerid

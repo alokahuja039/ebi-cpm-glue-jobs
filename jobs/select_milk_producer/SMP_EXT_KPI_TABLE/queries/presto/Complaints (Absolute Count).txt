@@ -1,0 +1,9 @@
+select  
+    date_format(date_trunc('month', created_date), '%Y-%m-%d') as date, 
+    sum(complaints) as value 
+from 
+    complaints_daily 
+group by 
+    date_trunc('month',created_date)
+order by 
+    date_trunc('month',created_date);
