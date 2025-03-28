@@ -1,14 +1,12 @@
-   SELECT
-     company
-   , productionlineid
-   , `production line` as production_line
-   , `production date` as production_date
-   , sum(`run time minutes`) as run_time_minutes
-   , sum(`labor minutes`) as labor_minutes
-   , (sum(`run time minutes`) / 60) as run_time_hours
-   , (sum(`labor minutes`) / 60) as labor_hours
-   , 24 calendar_time
-   , productionlinedwid
-   FROM
-     production_time
-   GROUP BY `production line`, company, productionlineid, `production line`, `production date`, productionlinedwid
+SELECT
+  company
+, `wo number` as wo_number
+, `production date` as production_date
+, sum(`run time minutes`) as run_time_minutes
+, sum(`labor minutes`) as labor_minutes
+, (sum(`run time minutes`) / 60) as run_time_hours
+, (sum(`labor minutes`) / 60) as labor_hours
+, 24 calendar_time
+FROM
+  production_time
+GROUP BY `production date`, company, `wo number`

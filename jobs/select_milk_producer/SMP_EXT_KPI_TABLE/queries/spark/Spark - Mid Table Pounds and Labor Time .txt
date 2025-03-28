@@ -51,8 +51,8 @@ kpi_asset_ut AS
    , lhw.labor_hours
    , lhw.labor_minutes
    , (CASE
-        WHEN lhw.company in (NULL, '') THEN pos_.company
-        WHEN pos_.company in (NULL, '') THEN lhw.company
+        WHEN (lhw.company is null) or (lhw.company = '') THEN pos_.company
+        WHEN (pos_.company is null) or (pos_.company = '') THEN lhw.company
         ELSE lhw.company
         END) as company
    , pos_.eaches
