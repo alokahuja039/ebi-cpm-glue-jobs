@@ -22,26 +22,26 @@ production_order_item AS
    FROM
      (production_order
    LEFT JOIN item ON (production_order.`itemid` = Item.`dw_id`))
-),
-kpi_counts_types as (
-   SELECT
-     po.`ProductionOrderID`
-   , po.`production date` as production_date
-   , po.`total_eaches_produced`
-   , po.wo_number
-   , po.`routing no` as routing_no
-   , (poi.eaches / count_po.days_count) scheduled_eaches_per_day
-   , poi.company
-   FROM
-     ((production_output_per_day po
-   INNER JOIN (
-      SELECT
-        `ProductionOrderID`
-      , COUNT(DISTINCT `production date`) days_count
-      , company
-      FROM
-        production_output_per_day
-      GROUP BY `ProductionOrderID`, company
-   )  count_po ON (po.`ProductionOrderID` = count_po.`ProductionOrderID`) AND (po.company = count_po.company))
-   INNER JOIN production_order_item poi ON (po.wo_number = poi.wo_number) AND (po.company = count_po.company))
 )
+
+SELECT
+  po.`ProductionOrderID`
+, po.`production date` as production_date
+, po.`total_eaches_produced`
+, po.wo_number
+, po.`routing no` as routing_no
+, (poi.eaches / count_po.days_count) scheduled_eaches_per_day
+, poi.company
+FROM
+  ((production_output_per_day po
+INNER JOIN (
+  SELECT
+    `ProductionOrderID`
+  , COUNT(DISTINCT `production date`) days_count
+  , company
+  FROM
+    production_output_per_day
+  GROUP BY `ProductionOrderID`, company
+)  count_po ON (po.`ProductionOrderID` = count_po.`ProductionOrderID`) AND (po.company = count_po.company))
+INNER JOIN production_order_item poi ON (po.wo_number = poi.wo_number) AND (po.company = count_po.company))
+
