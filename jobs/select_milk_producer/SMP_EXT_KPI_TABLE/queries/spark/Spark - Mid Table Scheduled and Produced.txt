@@ -1,0 +1,99 @@
+WITH production_output_per_day AS 
+(
+   SELECT
+     sum(eaches) tota_eaches_produced
+   , `production date`
+   , `ProductionOrderID`
+   , `wo number`
+   , `routing no`
+   , company
+   FROM
+     production_output
+   GROUP BY `production date`, `ProductionOrderID`, `wo number`, `routing no`, company
+),
+production_order_item AS 
+(
+   SELECT
+     production_order.`dw_id`
+   , production_order.`company`
+   , `wo number`
+   , `quantity`
+   , production_order.`routing no` `routing no o`
+   , production_order.`description` `description_or`
+   , `start date`
+   , `end date`
+   , `status`
+   , `location code`
+   , `scheduledruntimemins`
+   , `remaining qty`
+   , production_order.`itemid` `itemid_id`
+   , `scheduled`
+   , Item.`item no`
+   , Item.`description`
+   , `base unit of measure`
+   , `external item no.`
+   , `gen. prod. posting group`
+   , `inventory posting group`
+   , `sales class`
+   , `sales segment`
+   , `sales sub class`
+   , `item status`
+   , `item type`
+   , Item.`customer no`
+   , Item.`customerid`
+   , Item.`blend type`
+   , Item.`vendor no`
+   , `profit center`
+   , `production bom no`
+   , `replenishment system`
+   , Item.`routing no`
+   , `halal`
+   , `gluten free`
+   , `kosher`
+   , `organic`
+   , `bioengineered labeling req'd`
+   , `manufacturer code`
+   , `substitution group code`
+   , `qty. per each`
+   , `qty. per lb`
+   , `manufacturer name`
+   , `qty per pallet (base uom)`
+   , `nsf sport certified`
+   , `dietary supplement`
+   , `last used date`
+   , `gf certifying body`
+   , `exclude bin allergen`
+   , `created at`
+   , `last approved date`
+   , `manufacturerid`
+   , `manufacturer`
+   , `nutritional product`
+   , production_order.`year`
+   , production_order.`month`
+   , production_order.`day`
+   , (  cast(quantity as double)/cast(`qty. per each` as double)) eaches
+   , (  cast(quantity as double)/ cast(`qty. per lb` as double)) lbs_amount
+   FROM
+     (production_order
+   LEFT JOIN item ON (production_order.`itemid` = Item.`dw_id`))
+)
+   SELECT
+     po.`ProductionOrderID`
+   , po.`production date` as production_date
+   , po.`tota_eaches_produced`
+   , po.`wo number` as wo_number
+   , po.`routing no` as routing_no
+   , (poi.eaches / count_po.days_count) scheduled_eaches_per_day
+   , poi.company
+   FROM
+     ((production_output_per_day po
+   INNER JOIN (
+      SELECT
+        `ProductionOrderID`
+      , COUNT(DISTINCT `production date`) days_count
+      , company
+      FROM
+        production_output_per_day
+      GROUP BY `ProductionOrderID`, company
+   )  count_po ON (po.`ProductionOrderID` = count_po.`ProductionOrderID`) AND (po.company = count_po.company))
+   INNER JOIN production_order_item poi ON (po.ProductionOrderID = poi.dw_id) AND (po.company = count_po.company))

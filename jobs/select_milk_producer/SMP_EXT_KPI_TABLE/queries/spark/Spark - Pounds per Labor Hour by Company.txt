@@ -1,81 +1,11 @@
-WITH production_output_week AS 
-(
-    SELECT
-        date_trunc('week', `production date`) AS `week_prod_date`,
-        SUM(eaches) AS eaches,
-        company
-    FROM
-        production_output
-    GROUP BY
-        date_trunc('week', `production date`), company
-    ORDER BY
-        date_trunc('week', `production date`), company ASC
-),
-production_time_sum AS 
-(
-   SELECT
-     company
-   , productionlineid
-   , `production line`
-   , `production date`
-   , sum(`run time minutes`) `run time minutes`
-   , sum(`labor minutes`) `labor minutes`
-   , (sum(`run time minutes`) / 60) `run time hours`
-   , (sum(`labor minutes`) / 60) `labor hours`
-   , 24 calendar_time
-   , productionlinedwid
-   FROM
-     production_time
-   GROUP BY `production line`, company, productionlineid, `production line`, `production date`, productionlinedwid
-),
-kpi_asset_ut AS 
-(
-   SELECT
-     `production date`
-   , sum(`run time minutes`) `run time minutes`
-   , sum(`labor minutes`) `labor minutes`
-   , sum(`run time hours`) `run time hours`
-   , sum(`labor hours`) `labor hours`
-   , sum(calendar_time) calendar_time
-   , company
-   FROM
-     production_time_sum
-   GROUP BY `production date`, company
-),
-labor_hour_week AS 
-(
-   SELECT
-     date_trunc('week', `production date`) semana_inicio
-   , SUM(`labor hours`) labor_hour
-   , SUM(`labor minutes`) labor_minu
-   , company
-   FROM
-     kpi_asset_ut
-   GROUP BY date_trunc('week', `production date`), company
-   ORDER BY date_trunc('week', `production date`), company ASC
-),
-kpi_pound_per_labor_week AS 
-(
-   SELECT 
-   lhw.semana_inicio
-   , lhw.labor_hour
-   , lhw.labor_minu
-   , lhw.company
-   , pow_.week_prod_date
-   , pow_.eaches
-   FROM
-     (labor_hour_week lhw
-   INNER JOIN production_output_week pow_ ON (lhw.semana_inicio = pow_.week_prod_date) AND (lhw.company = pow_.company))
-) 
-
 SELECT 
-    week_prod_date as date,
-    eaches/labor_hour as value,
+    date_format(date_trunc('week', production_date), 'yyyy-MM-dd') AS date,
+    SUM(eaches)/SUM(labor_hours) AS value,
     company,
-    labor_hour,
-    labor_minu,
-    eaches
+    SUM(labor_hours) AS labor_hour,
+    SUM(labor_minutes) AS labor_minu,
+    SUM(eaches) AS eaches 
 FROM 
-    kpi_pound_per_labor_week
-ORDER BY 
-    week_prod_date, company
+    labor_and_pounds_per_day
+GROUP BY date_trunc('week', production_date), company
+ORDER BY date_trunc('week', production_date), company

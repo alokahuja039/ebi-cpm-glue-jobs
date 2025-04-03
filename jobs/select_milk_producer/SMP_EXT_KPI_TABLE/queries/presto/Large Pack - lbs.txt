@@ -1,0 +1,26 @@
+WITH kpi_counts_types_week AS 
+(
+   SELECT
+     date_trunc('week', production_date) semana_inicio
+   , routing_no
+   , SUM(tota_eaches_produced) total_eaches_produced
+   , SUM(scheduled_eaches_per_day) total_scheduled_eaches
+   , (SUM(tota_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
+   FROM
+     kpi_counts_types
+   GROUP BY date_trunc('week', production_date), routing_no
+   ORDER BY date_trunc('week', production_date) ASC, routing_no ASC
+) 
+SELECT
+    semana_inicio as date,
+    SUM(total_eaches_produced)/SUM(total_scheduled_eaches)*100 as value,
+    SUM(total_eaches_produced) AS total_eaches_produced,
+    SUM(total_scheduled_eaches) AS total_scheduled_eaches
+FROM 
+    kpi_counts_types_week 
+WHERE 
+    routing_no in ('TO-LARGE PACK','NL-LARGE PACK') 
+GROUP BY 
+    semana_inicio
+ORDER BY 
+    semana_inicio
