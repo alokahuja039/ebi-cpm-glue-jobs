@@ -3,9 +3,9 @@ WITH kpi_counts_types_week AS
    SELECT
      date_trunc('week', production_date) semana_inicio
    , routing_no
-   , SUM(tota_eaches_produced) total_eaches_produced
+   , SUM(total_eaches_produced) total_eaches_produced
    , SUM(scheduled_eaches_per_day) total_scheduled_eaches
-   , (SUM(tota_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
+   , (SUM(total_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
    FROM
      kpi_counts_types
    GROUP BY date_trunc('week', production_date), routing_no

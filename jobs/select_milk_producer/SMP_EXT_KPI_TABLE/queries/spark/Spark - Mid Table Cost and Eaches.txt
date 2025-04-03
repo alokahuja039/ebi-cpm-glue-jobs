@@ -1,17 +1,18 @@
 SELECT
-    date_trunc('month', `production date`) AS month_year,
-    SUM(eaches) AS total_eaches,
-    SUM(cost) AS total_cost,
-    company,
-    location
+    il.`production date` AS production_date,
+    SUM(il.eaches) AS total_eaches,
+    SUM(ve.`cost amount actual`) AS sum_cost_amount_actual,
+    il.company
 FROM
-    item_ledger
+    item_ledger il
+JOIN
+    value_entry ve ON il.`entry no`=ve.`item ledger entry no` 
+    AND il.company = ve.company
 WHERE
-    (`entry type` = 'Output') AND
-    (CAST(`production date` AS date) >= CAST('2023-01-01' AS date))
+    (il.`entry type` = 'Output') 
 GROUP BY
-    date_trunc('month', `production date`),
-    company, 
-    location
+    il.`production date`,
+    il.company
 ORDER BY
-    month_year ASC
+    il.`production date`,
+    il.company

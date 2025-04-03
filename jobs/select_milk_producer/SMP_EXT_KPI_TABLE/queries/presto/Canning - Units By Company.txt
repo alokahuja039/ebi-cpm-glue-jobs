@@ -1,7 +1,7 @@
 WITH "production_output_per_day" AS 
 (
    SELECT
-     sum(eaches) tota_eaches_produced
+     sum(eaches) total_eaches_produced
    , "production date"
    , "ProductionOrderID"
    , "wo number"
@@ -82,7 +82,7 @@ WITH "production_output_per_day" AS
    SELECT
      po."ProductionOrderID"
    , po."production date"
-   , po."tota_eaches_produced"
+   , po."total_eaches_produced"
    , po."wo number"
    , po."routing no"
    , (poi.eaches / count_po.days_count) scheduled_eaches_per_day
@@ -105,9 +105,9 @@ WITH "production_output_per_day" AS
    SELECT
      date_trunc('week', "production date") semana_inicio
    , "routing no"
-   , SUM(tota_eaches_produced) total_eaches_produced
+   , SUM(total_eaches_produced) total_eaches_produced
    , SUM(scheduled_eaches_per_day) total_scheduled_eaches
-   , (SUM(tota_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
+   , (SUM(total_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
    , company
    FROM
      kpi_counts_types

@@ -1,37 +1,35 @@
-WITH date_set as
+WITH date_set AS 
 (
-    SELECT DATE_FORMAT(DATE_TRUNC('week', MIN(training_start_date)), 'yyyy-MM-01') AS first_of_week
-    FROM courses_historical_compress
+    SELECT DATE_TRUNC('week', MIN(recruiting_start_date)) AS first_of_week
+    FROM job_requisition 
 ),
-week_series AS
-(
-SELECT
-    ADD_weeks(CAST(first_of_week AS DATE), n) AS week_start,
-    ADD_weeks(CAST(first_of_week AS DATE), n + 1) AS week_end
-FROM
-    date_set
-CROSS JOIN (
-    SELECT SEQUENCE(0, CAST(weeks_BETWEEN(CURRENT_DATE(), CAST(first_of_week AS DATE)) AS INT)) AS seq
-    FROM date_set
-) AS seq_table
-LATERAL VIEW EXPLODE(seq_table.seq) AS n
+
+week_series AS (
+    SELECT
+        DATE_ADD(first_of_week, n * 7) AS week_start,
+        DATE_ADD(first_of_week, (n + 1) * 7) AS week_end
+    FROM
+        date_set
+    CROSS JOIN (
+        SELECT SEQUENCE(0, CAST(DATEDIFF(CURRENT_DATE(), first_of_week) / 7 AS INT)) AS seq
+        FROM date_set
+    ) AS seq_table
+    LATERAL VIEW EXPLODE(seq_table.seq) AS n
 )
 
 SELECT 
-    ms.week_start as date,
+    ws.week_start as date,
     e.job_requisition_primary_location as company,
     COUNT(
-        CASE WHEN (e.close_or_fill_date >= ms.week_end OR e.close_or_fill_date IS NULL)
-        AND e.recruiting_start_date < ms.week_end 
+        CASE WHEN (e.close_or_fill_date >= ws.week_end OR e.close_or_fill_date IS NULL)
+        AND e.recruiting_start_date < ws.week_end 
         THEN 1 END
     ) AS value
 FROM 
-    week_series ms 
+    week_series ws 
 LEFT JOIN 
-    job_requisition e ON e.recruiting_start_date < ms.week_end 
-WHERE 
-    e.job_requisition_primary_location NOT IN ('Farmers Select LLC (FS)','Select Services (SS)') 
+    job_requisition e ON e.recruiting_start_date < ws.week_end 
 GROUP BY 
-    ms.week_start, e.job_requisition_primary_location
+    ws.week_start, e.job_requisition_primary_location
 ORDER BY 
-    ms.week_start, e.job_requisition_primary_location   
+    ws.week_start, e.job_requisition_primary_location   

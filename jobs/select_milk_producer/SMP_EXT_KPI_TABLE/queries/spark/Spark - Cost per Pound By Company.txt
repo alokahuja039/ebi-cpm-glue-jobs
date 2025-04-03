@@ -1,10 +1,10 @@
 SELECT 
-    date_format(month_year, 'yyyy-MM-dd') as date,
-    (sum(total_cost)/sum(total_eaches)) as value,
-    company
+    date_format(date_trunc('month', production_date), 'yyyy-MM-dd') as date, 
+    company,
+    (sum(sum_cost_amount_actual)/sum(total_eaches)) as value
 FROM 
     kpi_cpp_by_loc 
 GROUP BY 
-    month_year, company
+    date_trunc('month', production_date), company
 ORDER BY 
-    month_year, company
+    date_trunc('month', production_date), company
