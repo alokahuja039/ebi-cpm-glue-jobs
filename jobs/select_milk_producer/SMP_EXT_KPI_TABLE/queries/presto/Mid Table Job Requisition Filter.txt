@@ -1,0 +1,9 @@
+SELECT
+    job_requisition_id, recruiting_start_date, job_requisition, 
+    job_requisition_status, close_or_fill_date, position_id,
+    job_requisition_primary_location
+FROM
+    job_requisition
+WHERE
+    position_id is not null 
+    AND job_requisition_primary_location  NOT IN ('SS - Coopersville') 

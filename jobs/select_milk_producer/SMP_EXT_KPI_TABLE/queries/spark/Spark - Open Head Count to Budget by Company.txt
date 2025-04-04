@@ -28,7 +28,7 @@ SELECT
 FROM 
     week_series ws 
 LEFT JOIN 
-    job_requisition e ON e.recruiting_start_date < ws.week_end 
+    job_requisition_filter e ON e.recruiting_start_date < ws.week_end 
 GROUP BY 
     ws.week_start, e.job_requisition_primary_location
 ORDER BY 
