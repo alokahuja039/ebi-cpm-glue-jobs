@@ -1,6 +1,6 @@
 WITH date_set as (
     SELECT  DATE(DATE_TRUNC('week', MIN(recruiting_start_date))) AS first_of_month
-    FROM job_requisition 
+    FROM job_requisition_filter 
 ),
 week_series AS (
     SELECT

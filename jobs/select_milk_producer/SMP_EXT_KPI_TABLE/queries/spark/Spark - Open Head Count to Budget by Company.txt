@@ -1,7 +1,7 @@
 WITH date_set AS 
 (
     SELECT DATE_TRUNC('week', MIN(recruiting_start_date)) AS first_of_week
-    FROM job_requisition 
+    FROM job_requisition_filter 
 ),
 
 week_series AS (
