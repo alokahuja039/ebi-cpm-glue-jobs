@@ -10,4 +10,4 @@ SELECT
 , 24 calendar_time
 FROM
   production_time
-GROUP BY `production date`, company, `wo number`
+GROUP BY `production date`, company, `wo number`,`production line`
