@@ -44,7 +44,7 @@ for args in data:
 
     is_full = False
 
-    if 'full' or 'full_all_cols' in args['type']:
+    if 'full' in args['type'] or 'full_all_cols' in args['type']:
 
         path = "s3://" + args['bucket_name'] + '/' + args['path_dir'].format(tdy_year, tdy_month, tdy_day)
         full_table = glue_job.glue_context.create_dynamic_frame.from_options(
