@@ -10,6 +10,8 @@ select
     sum(pallets) as total_pallets
 from 
     posted_warehouse_shipment_header
+where
+    customerid is not null
 group by 
     `posting date`,company,customerid
 order by 

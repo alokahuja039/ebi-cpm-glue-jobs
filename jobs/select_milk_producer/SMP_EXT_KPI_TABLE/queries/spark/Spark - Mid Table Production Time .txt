@@ -2,6 +2,7 @@ SELECT
   company
 , `wo number` as wo_number
 , `production date` as production_date
+, `production line` as routing_no
 , sum(`run time minutes`) as run_time_minutes
 , sum(`labor minutes`) as labor_minutes
 , (sum(`run time minutes`) / 60) as run_time_hours
