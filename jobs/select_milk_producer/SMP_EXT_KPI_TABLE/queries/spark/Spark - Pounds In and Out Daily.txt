@@ -1,11 +1,11 @@
 SELECT 
-    "production date" as production_date,
+    `production date` as production_date,
     company,
-    SUM(CASE WHEN "entry type"='Output' THEN "pounds" ELSE 0 END) as pounds_out,
-    (-1)*SUM(CASE WHEN "entry type"='Consumption' THEN "pounds" ELSE 0 END) as pounds_in
+    SUM(CASE WHEN `entry type`='Output' THEN `pounds` ELSE 0 END) as pounds_out,
+    (-1)*SUM(CASE WHEN `entry type`='Consumption' THEN `pounds` ELSE 0 END) as pounds_in
 FROM
     item_ledger 
 WHERE 
     uom = 'LBS' 
 GROUP BY 
-    "production date", company
+    `production date`, company
