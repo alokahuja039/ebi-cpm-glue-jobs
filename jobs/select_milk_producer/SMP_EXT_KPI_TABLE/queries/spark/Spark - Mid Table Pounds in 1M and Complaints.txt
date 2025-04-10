@@ -11,6 +11,17 @@ WITH production_output_sum AS
     ORDER BY
         `production date`, company ASC
 ),
+WITH complaints_daily (
+    select
+        `created date` as created_date,
+        company,
+        category,
+        count(1) as complaints
+    from complaints
+    where company not in ('SSN')
+    group by `created date`,company,category
+    order by `created date`,company,category
+),
 complaints_sum AS
 (
    SELECT
@@ -19,7 +30,7 @@ complaints_sum AS
    , cast(sum(`complaints`) as double) complaints
 
    FROM
-     production_time
+     complaints_daily
    GROUP BY created_date, company
 ),
 
