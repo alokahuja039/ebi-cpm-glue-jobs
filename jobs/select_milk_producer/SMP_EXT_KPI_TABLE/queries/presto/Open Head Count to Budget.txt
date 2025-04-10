@@ -1,6 +1,6 @@
 WITH date_set as (
     SELECT  DATE(DATE_TRUNC('week', MIN(recruiting_start_date))) AS first_of_month
-    FROM job_requisition 
+    FROM job_requisition_historical 
 ),
 week_series AS (
     SELECT
@@ -21,7 +21,7 @@ SELECT
 FROM 
     week_series ms 
 LEFT JOIN 
-    job_requisition e ON e.recruiting_start_date < ms.week_end 
+    job_requisition_historical e ON e.recruiting_start_date < ms.week_end 
 GROUP BY 
     ms.week_start
 ORDER BY 
