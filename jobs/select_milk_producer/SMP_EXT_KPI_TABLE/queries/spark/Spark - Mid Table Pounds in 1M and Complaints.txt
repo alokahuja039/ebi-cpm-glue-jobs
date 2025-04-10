@@ -11,7 +11,7 @@ WITH production_output_sum AS
     ORDER BY
         `production date`, company ASC
 ),
-WITH complaints_daily (
+complaints_daily (
     select
         `created date` as created_date,
         company,
