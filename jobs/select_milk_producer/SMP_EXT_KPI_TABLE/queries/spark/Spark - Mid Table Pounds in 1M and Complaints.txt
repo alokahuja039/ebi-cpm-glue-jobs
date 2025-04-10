@@ -11,7 +11,7 @@ WITH production_output_sum AS
     ORDER BY
         `production date`, company ASC
 ),
-complaints_daily (
+complaints_daily AS (
     select
         `created date` as created_date,
         company,
@@ -31,8 +31,8 @@ complaints_sum AS
 
    FROM
      complaints_daily
-   GROUP BY created_date, company
-),
+   GROUP BY `production date`, company
+)
 
    SELECT
    (CASE
