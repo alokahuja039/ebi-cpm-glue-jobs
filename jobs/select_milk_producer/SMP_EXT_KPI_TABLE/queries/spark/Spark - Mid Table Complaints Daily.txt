@@ -4,5 +4,6 @@ select
     category,
     count(1) as complaints
 from complaints 
-    group by `created date`,company,category
-    order by `created date`,company,category
+where company not in ('SSN')
+group by `created date`,company,category
+order by `created date`,company,category

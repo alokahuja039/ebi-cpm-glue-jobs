@@ -1,0 +1,54 @@
+WITH production_output_sum AS
+(
+    SELECT
+        `production date`,
+        CAST(SUM(eaches) as double)/cast(1000000 as double) AS eaches_in_1m,
+        company
+    FROM
+        production_output
+    GROUP BY
+        `production date`, company
+    ORDER BY
+        `production date`, company ASC
+),
+complaints_daily AS (
+    select
+        `created date` as created_date,
+        company,
+        category,
+        count(1) as complaints
+    from complaints
+    where company not in ('SSN')
+    group by `created date`,company,category
+    order by `created date`,company,category
+),
+complaints_sum AS
+(
+   SELECT
+     company
+   , created_date as `production date`
+   , cast(sum(`complaints`) as double) complaints
+
+   FROM
+     complaints_daily
+   GROUP BY `production date`, company
+)
+
+   SELECT
+   (CASE
+        WHEN cs.`production date` IS NULL THEN pos_.`production date`
+        WHEN pos_.`production date` IS NULL THEN cs.`production date`
+        ELSE pos_.`production date`
+        END) as production_date
+   , cs.complaints
+   , (CASE
+        WHEN (cs.company is null) or (cs.company = '') THEN pos_.company
+        WHEN (pos_.company is null) or (pos_.company = '') THEN cs.company
+        ELSE cs.company
+        END) as company
+   , pos_.eaches_in_1m
+
+
+   FROM
+     (complaints_sum cs
+   FULL OUTER JOIN production_output_sum pos_ ON (cs.`production date` = pos_.`production date`) AND (cs.company = pos_.company))
