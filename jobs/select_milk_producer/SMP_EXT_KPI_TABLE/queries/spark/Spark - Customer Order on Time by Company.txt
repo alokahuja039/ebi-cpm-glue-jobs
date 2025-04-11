@@ -1,0 +1,12 @@
+SELECT 
+    date_format(date_trunc('week',invoice_date),'yyyy-MM-dd') as date,
+    company,
+    (sum(shipments_on_time)/cast(sum(shipments_on_time)+sum(shipments_late) as double))* 100 as value,
+    sum(shipments_on_time) as shipments_on_time,
+    sum(shipments_late) as shipments_late
+FROM 
+    sales_shipments_daily
+GROUP BY
+    date_trunc('week',invoice_date),company
+ORDER BY
+    date_trunc('week',invoice_date),company

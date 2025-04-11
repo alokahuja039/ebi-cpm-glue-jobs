@@ -1,0 +1,34 @@
+SELECT 
+    `Invoice Date` as invoice_date,
+    Company as company, 
+    `Customer No` as customer_no,
+    `Sales Order No` as sales_order_no, 
+    `Item No` as item_no, 
+    SUM
+    (
+        CASE
+            WHEN `Shipment Timeliness`='Late' THEN 1
+            ELSE 0s
+        END
+    ) AS shipments_late,
+    SUM
+    (
+        CASE
+            WHEN `Shipment Timeliness`='On time' THEN 1
+            ELSE 0
+        END
+    ) AS shipments_on_time
+FROM 
+    sales 
+GROUP BY
+    `Invoice Date`,
+    Company, 
+    `Customer No`, 
+    `Sales Order No`, 
+    `Item No`
+ORDER BY
+    `Invoice Date`,
+    Company, 
+    `Customer No`, 
+    `Sales Order No`, 
+    `Item No`
