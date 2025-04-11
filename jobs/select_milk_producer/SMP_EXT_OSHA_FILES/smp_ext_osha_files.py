@@ -40,24 +40,24 @@ def convert_date(value):
 
 
 # example config
-data = [
-    {"files_to_merge": [
-        {
-            "from_source": "smp/tmp/data/KPIS/CDF OSHA.xlsm",
-            "bucket_name": "ebi-pro-config-data"
-        },
-        {
-            "from_source": "smp/tmp/data/KPIS/CDFSW OSHA.xlsm",
-            "bucket_name": "ebi-pro-config-data"
-        },
-
-        {
-            "from_source": "smp/tmp/data/KPIS/SCS La Crosse OSHA.xlsm",
-            "bucket_name": "ebi-pro-config-data"
-        }
-    ],
-        "output": {"bucket_name": "ebi-pro-raw-data",
-                   "output_path": "smp/data/smp_osha_file/"}}]
+#data = [
+#    {"files_to_merge": [
+#        {
+#            "from_source": "smp/tmp/data/KPIS/CDF OSHA.xlsm",
+#            "bucket_name": "ebi-pro-config-data"
+#        },
+#        {
+#            "from_source": "smp/tmp/data/KPIS/CDFSW OSHA.xlsm",
+#            "bucket_name": "ebi-pro-config-data"
+#        },
+#
+#        {
+#            "from_source": "smp/tmp/data/KPIS/SCS La Crosse OSHA.xlsm",
+#            "bucket_name": "ebi-pro-config-data"
+#        }
+#    ],
+#        "output": {"bucket_name": "ebi-pro-raw-data",
+#                   "output_path": "smp/data/smp_osha_file/"}}]
 for args in data:
     logger.info(str(args))
     files_to_merge = args['files_to_merge']
