@@ -137,5 +137,6 @@ for args in data:
             output_path = f"{merged_file_output['output_path']}{freq.replace('`', '')}/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
             get_upload_data = GetAndUploadData(glue_job, {}, {})
             unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
+            GetAndUploadData.delete_info_s3(merged_file_output['bucket_name'], output_path)
             get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
                                                  f"{freq.replace('`', '')}.parquet",coalesce=False)

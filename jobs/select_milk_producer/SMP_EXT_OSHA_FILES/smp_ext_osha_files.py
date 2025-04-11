@@ -127,6 +127,7 @@ for args in data:
     unified_df = reduce(lambda a, b: a.union(b), dataframes)
     print(f"unified_df dataframe: \n{unified_df}")
     output_path = f"{merged_file_output['output_path']}occupational_health_and_safety/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
+    GetAndUploadData.delete_info_s3(merged_file_output['bucket_name'], output_path)
     get_upload_data = GetAndUploadData(glue_job, {}, {})
     unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
     get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
