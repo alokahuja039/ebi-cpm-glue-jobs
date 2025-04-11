@@ -73,7 +73,7 @@ for args in data:
             .option("useHeader", "false") \
             .option("inferSchema", "true") \
             .load(excel_file_path)
-        df.show()
+        #df.show()
         company_name = df.collect()[0][0]
         print(f"Texto en la celda combinada: {company_name}")
 
@@ -92,18 +92,25 @@ for args in data:
 
 
         rows = df_headers.take(2)
+        print(f"headers: \n{rows}")
         new_column_names = []
         i=0
+        category_global=None
         for category, name in zip(rows[0], rows[1]):
-            new_column_name = f"{category}_{name}"
+
             if i ==0:
                 new_column_name="date"
+                new_column_names.append(new_column_name)
+            if category is not None:
+                category_global=category
+            new_column_name = f"{category_global}_{name}"
             new_column_names.append(new_column_name)
             i=i+1
+        print(f"Nuevas columnas: {new_column_names}")
 
         select_expr = [f"`{old}` as `{new}`" for old, new in zip(df.columns, new_column_names)]
         df = df.selectExpr(*select_expr)
-
+        print(f"Expresion para select: {select_expr}")
         pivot_categories = df.columns[1:]
 
         for column in pivot_categories:
@@ -111,13 +118,14 @@ for args in data:
                 column,
                 col(column).cast("double")
             )
-
+        print(f"pivot_categories: \n{df}")
         melted_df = df.select('date', *pivot_categories).withColumn("Company",lit(company_name))
+        print(f"melted_df con date: \n{melted_df}")
         dataframes.append(melted_df)
 
 
     unified_df = reduce(lambda a, b: a.union(b), dataframes)
-    print(unified_df)
+    print(f"unified_df dataframe: \n{unified_df}")
     output_path = f"{merged_file_output['output_path']}occupational_health_and_safety/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
     get_upload_data = GetAndUploadData(glue_job, {}, {})
     unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
