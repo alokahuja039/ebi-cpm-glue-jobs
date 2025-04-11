@@ -138,4 +138,4 @@ for args in data:
             get_upload_data = GetAndUploadData(glue_job, {}, {})
             unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
             get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
-                                                 f"{freq.replace('`', '')}.parquet")
+                                                 f"{freq.replace('`', '')}.parquet",coalesce=False)
