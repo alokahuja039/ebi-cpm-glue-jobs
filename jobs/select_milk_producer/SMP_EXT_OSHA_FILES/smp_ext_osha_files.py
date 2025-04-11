@@ -38,11 +38,11 @@ def convert_date(value):
         return value
 
 
-#example config
+# example config
 data = [
     {"files_to_merge": [
         {
-                    "from_source": "smp/tmp/data/KPIS/CDF OSHA.xlsm",
+            "from_source": "smp/tmp/data/KPIS/CDF OSHA.xlsm",
             "bucket_name": "ebi-pro-config-data"
         },
         {
@@ -55,15 +55,15 @@ data = [
             "bucket_name": "ebi-pro-config-data"
         }
     ],
-            "output": {"bucket_name": "ebi-pro-raw-data",
-          "output_path": "smp/data/smp_osha_file/"}}]
+        "output": {"bucket_name": "ebi-pro-raw-data",
+                   "output_path": "smp/data/smp_osha_file/"}}]
 for args in data:
     logger.info(str(args))
     files_to_merge = args['files_to_merge']
     merged_file_output = args['output']
     args['JOB_NAME'] = job_name
     glue_job.args = args
-    dataframes =[]
+    dataframes = []
     for file in files_to_merge:
         excel_file_path = f"s3://{file['bucket_name']}/{file['from_source']}"
         sheet = "OSHA Data"
@@ -73,7 +73,7 @@ for args in data:
             .option("useHeader", "false") \
             .option("inferSchema", "true") \
             .load(excel_file_path)
-        #df.show()
+        # df.show()
         company_name = df.collect()[0][0]
         print(f"Texto en la celda combinada: {company_name}")
 
@@ -90,22 +90,21 @@ for args in data:
             .option("inferSchema", "true") \
             .load(excel_file_path)
 
-
         rows = df_headers.take(2)
         print(f"headers: \n{rows}")
         new_column_names = []
-        i=0
-        category_global=None
+        i = 0
+        category_global = None
         for category, name in zip(rows[0], rows[1]):
 
-            if i ==0:
-                new_column_name="date"
+            if i == 0:
+                new_column_name = "date"
                 new_column_names.append(new_column_name)
             if category is not None:
-                category_global=category
+                category_global = category
             new_column_name = f"{category_global}_{name}"
             new_column_names.append(new_column_name)
-            i=i+1
+            i = i + 1
         print(f"Nuevas columnas: {new_column_names}")
 
         select_expr = [f"`{old}` as `{new}`" for old, new in zip(df.columns, new_column_names)]
@@ -118,16 +117,15 @@ for args in data:
                 column,
                 col(column).cast("double")
             )
-        print(f"pivot_categories: \n{df}")
-        melted_df = df.select('date', *pivot_categories).withColumn("Company",lit(company_name))
+        print(f"pivot_categories: \n{df.show()}")
+        melted_df = df.select('date', *pivot_categories).withColumn("Company", lit(company_name))
         print(f"melted_df con date: \n{melted_df}")
         dataframes.append(melted_df)
-
 
     unified_df = reduce(lambda a, b: a.union(b), dataframes)
     print(f"unified_df dataframe: \n{unified_df}")
     output_path = f"{merged_file_output['output_path']}occupational_health_and_safety/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
     get_upload_data = GetAndUploadData(glue_job, {}, {})
     unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
-    #get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
+    # get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
     #                                     "occupational_health_and_safety.parquet")
