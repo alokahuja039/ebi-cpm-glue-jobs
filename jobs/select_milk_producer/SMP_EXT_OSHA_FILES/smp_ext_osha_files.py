@@ -57,7 +57,7 @@ def convert_date(value):
 #        }
 #    ],
 #        "output": {"bucket_name": "ebi-pro-raw-data",
-#                   "output_path": "smp/data/smp_osha_file/"}}]
+#                   "output_path": "smp/data/osha_file/"}}]
 for args in data:
     logger.info(str(args))
     files_to_merge = args['files_to_merge']
