@@ -1,5 +1,9 @@
 select date,
        ((cast((rcic_restriction_or_transfer + rcic_days_away) as double)) / cast(hw_total_hours_per_month as double)) *
        cast(total_hours_expected as double) as value,
-       company
+       company,
+       rcic_restriction_or_transfer,
+       rcic_days_away,
+       hw_total_hours_per_month,
+       total_hours_expected
 from osha_monthly_accumulated_company
