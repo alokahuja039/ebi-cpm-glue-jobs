@@ -1,0 +1,82 @@
+with osha_monthly as
+         (SELECT
+                 DATE_FORMAT(date, '%Y-%m')                                         AS date,
+                 SUM(recordable_case_injury_classification_other_recordable)        as recordable_case_injury_classification_other_recordable,
+                 SUM(recordable_case_injury_classification_restriction_or_transfer) as recordable_case_injury_classification_restriction_or_transfer,
+                 SUM(recordable_case_injury_classification_days_away)               as recordable_case_injury_classification_days_away,
+                 SUM(recordable_case_injury_classification_death)                   as recordable_case_injury_classification_death,
+                 SUM(days_counted_days_away)                                        as days_counted_days_away,
+                 SUM(days_counted_restricted_or_transfer_days)                      as days_counted_restricted_or_transfer_days,
+                 SUM(hours_worked_total_hours_per_month)                            as hours_worked_total_hours_per_month,
+                 SUM(recordable_incidents_total_recordables)                        as recordable_incidents_total_recordables,
+                 SUM(osha_compliance_violations)                                    as osha_compliance_violations,
+                 SUM(environmental_compliance_violations_wastewater)                as environmental_compliance_violations_wastewater,
+                 SUM(environmental_compliance_violations_stormwater)                as environmental_compliance_violations_stormwater,
+                 SUM(environmental_compliance_violations_air)                       as environmental_compliance_violations_air,
+                 SUM(environmental_compliance_violations_land)                      as environmental_compliance_violations_land,
+                 SUM(environmental_compliance_violations_annual_reporting)          as environmental_compliance_violations_annual_reporting
+          FROM occupational_health_and_safety
+          GROUP BY DATE_FORMAT(date, '%Y-%m')
+          ORDER BY date desc)
+SELECT
+       date_format(CAST(CONCAT(date, '-01') AS date), '%Y-%m-%d') as date,
+       SUM(recordable_case_injury_classification_other_recordable) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS rcic_other_recordable,
+       SUM(recordable_case_injury_classification_restriction_or_transfer) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS rcic_restriction_or_transfer,
+       SUM(recordable_case_injury_classification_days_away) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS rcic_days_away,
+       SUM(recordable_case_injury_classification_death) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS rcic_death,
+       SUM(days_counted_days_away) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS dc_days_away,
+       SUM(days_counted_restricted_or_transfer_days) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS dc_restricted_or_transfer_days,
+       SUM(hours_worked_total_hours_per_month) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS hw_total_hours_per_month,
+       SUM(recordable_incidents_total_recordables) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS ri_total_recordables,
+       SUM(osha_compliance_violations) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS osha_compliance_violations,
+       SUM(environmental_compliance_violations_wastewater) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS ecv_wastewater,
+       SUM(environmental_compliance_violations_stormwater) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS ecv_stormwater,
+       SUM(environmental_compliance_violations_air) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS ecv_air,
+       SUM(environmental_compliance_violations_land) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS ecv_land,
+       SUM(environmental_compliance_violations_annual_reporting) OVER (
+           ORDER BY date
+           ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
+           )                                                      AS ecv_annual_reporting,
+       200000                                                     as total_hours_expected
+
+FROM osha_monthly
+ORDER by date desc
