@@ -111,8 +111,10 @@ class GetAndUploadData:
                                                                             'partition']},
                                                                     format_options={"compression": "snappy"},
                                                            transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
-    def upload_data_one_file(self, frame,path,bucket_name,file_name_w_ext):
-        frame = frame.coalesce(1)
+
+    def upload_data_one_file(self, frame,path,bucket_name,file_name_w_ext,coalesce=True):
+        if coalesce:
+            frame = frame.coalesce(1)
         path_full_data = f"{bucket_name}/{path}".replace('//', '/')
         path_full_data = f"s3://{path_full_data}"
         self.glue_job.glue_context.write_dynamic_frame.from_options(frame=frame, connection_type="s3",
