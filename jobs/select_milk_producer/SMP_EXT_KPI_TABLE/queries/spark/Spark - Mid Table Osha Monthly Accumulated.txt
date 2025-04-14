@@ -1,6 +1,6 @@
 with osha_monthly as
          (SELECT
-                 DATE_FORMAT(date, '%Y-%m')                                         AS date,
+                 DATE_FORMAT(date, 'yyyy-MM')                                         AS date,
                  SUM(recordable_case_injury_classification_other_recordable)        as recordable_case_injury_classification_other_recordable,
                  SUM(recordable_case_injury_classification_restriction_or_transfer) as recordable_case_injury_classification_restriction_or_transfer,
                  SUM(recordable_case_injury_classification_days_away)               as recordable_case_injury_classification_days_away,
@@ -16,10 +16,10 @@ with osha_monthly as
                  SUM(environmental_compliance_violations_land)                      as environmental_compliance_violations_land,
                  SUM(environmental_compliance_violations_annual_reporting)          as environmental_compliance_violations_annual_reporting
           FROM occupational_health_and_safety
-          GROUP BY DATE_FORMAT(date, '%Y-%m')
+          GROUP BY DATE_FORMAT(date, 'yyyy-MM')
           ORDER BY date desc)
 SELECT
-       date_format(CAST(CONCAT(date, '-01') AS date), '%Y-%m-%d') as date,
+       date_format(CAST(CONCAT(date, '-01') AS date), 'yyyy-MM-dd') as date,
        SUM(recordable_case_injury_classification_other_recordable) OVER (
            ORDER BY date
            ROWS BETWEEN 11 PRECEDING AND CURRENT ROW
