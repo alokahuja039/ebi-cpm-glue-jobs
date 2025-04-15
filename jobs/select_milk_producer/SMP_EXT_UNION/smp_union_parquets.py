@@ -37,6 +37,7 @@ tdy_day = str(tdy_date.day).zfill(2)
 full_tables = []
 delta_tables = []
 full_tables_columns = False
+drop_duplicates = False
 for args in data:
     logger.info(str(args))
     args['JOB_NAME'] = job_name
@@ -57,6 +58,8 @@ for args in data:
         is_full = True
         if 'full_all_cols' in args['type']:
             full_tables_columns = True
+        if 'drop_duplicates' in args['type']:
+            drop_duplicates = True
 
     if 'delta' in args['type'] and not is_full:
 
@@ -90,6 +93,8 @@ if full_tables:
         union_df = full_tables[0]
         for df in full_tables[1:]:
             union_df = union_df.unionByName(df)
+        if drop_duplicates:
+            union_df= union_df.dropDuplicates()
         combined_full = DynamicFrame.fromDF(union_df, glue_job.glue_context, "union_dynamic_frame")
     else:
         combined_full = full_tables[0]
