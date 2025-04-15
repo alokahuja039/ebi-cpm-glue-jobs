@@ -2,4 +2,4 @@ select date,
        ri_total_recordables as value,
        company,
        ri_total_recordables
-from osha_monthly_accumulated
+from osha_monthly_accumulated_company
