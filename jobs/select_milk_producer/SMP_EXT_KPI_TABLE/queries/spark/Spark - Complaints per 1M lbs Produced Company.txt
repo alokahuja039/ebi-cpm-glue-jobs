@@ -1,10 +1,10 @@
 SELECT
-    date_format(date_trunc('week', production_date), 'yyyy-MM-dd') AS date,
+    date_format(date_trunc('month', production_date), 'yyyy-MM-dd') AS date,
     SUM(complaints)/SUM(eaches_in_1m) AS value,
     company,
     SUM(complaints) AS complaints,
     SUM(eaches_in_1m) AS eaches_in_1m
 FROM
     pounds_in_1M_and_complaints
-GROUP BY date_trunc('week', production_date), company
-ORDER BY date_trunc('week', production_date), company
+GROUP BY date_trunc('month', production_date), company
+ORDER BY date_trunc('month', production_date), company
