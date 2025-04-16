@@ -99,7 +99,7 @@ if full_tables:
             union_df = union_df.unionByName(df)
         if drop_duplicates:
             if len(unic_cols)>0:
-                union_df = union_df.drop(unic_cols)
+                union_df = union_df.dropDuplicates(unic_cols)
             else:
                 union_df = union_df.dropDuplicates()
         combined_full = DynamicFrame.fromDF(union_df, glue_job.glue_context, "union_dynamic_frame")
