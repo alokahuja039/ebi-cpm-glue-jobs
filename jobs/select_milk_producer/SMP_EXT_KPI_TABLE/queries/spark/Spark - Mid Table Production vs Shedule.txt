@@ -1,0 +1,13 @@
+select 
+    po.`production date` as production_date, 
+    po.company, 
+    sum(po.quantity) as completed_work,
+    sum(ss.`output qty`) as planed_work
+from 
+    production_output  as po 
+inner join 
+    schedule_snapshot_weekly as ss on po.`production date`= ss.`production date` and po.Company = ss.Company
+group by 
+    po.`production date`, po.Company
+order by 
+    po.`production date`, po.company

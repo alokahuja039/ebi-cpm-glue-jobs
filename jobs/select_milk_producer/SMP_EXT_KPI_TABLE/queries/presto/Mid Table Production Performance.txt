@@ -1,0 +1,15 @@
+select 
+    po."production date" as production_date, 
+    po.company, 
+    sum(po.Quantity) as net_production, 
+    count(1) as hours_sheduled, 
+    sum(pp."max output qty") as max_output,
+    sum(pp."max output qty")/count(1) as target_rate
+from 
+    production_output  as po 
+left join 
+    production_performance  as pp on po."production date"= pp."production date" and po.Company = pp.Company
+group by 
+    po."production date", po.Company
+order by 
+    po."production date", po.company
