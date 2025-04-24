@@ -1,5 +1,5 @@
 SELECT 
-    date_format(date_trunc('week',production_date),'%Y-%m-%d') as date,
+    date_format(date_add('day', -1, date_trunc('week', production_date)), '%Y-%m-%d') as date,
     company,
     sum(completed_work) as completed_work,
     sum(planed_work) as planed_work,
@@ -10,6 +10,6 @@ SELECT
 FROM
     production_shedule_daily 
 GROUP BY 
-    date_trunc('week',production_date),company
+    date_add('day', -1, date_trunc('week', production_date)),company
 ORDER BY 
-    date_trunc('week',production_date),company
+    date,company
