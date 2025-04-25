@@ -8,8 +8,6 @@ WITH kpi_asset_ut AS (
         sum(calendar_time) as calendar_time
     FROM 
         production_time_sum 
-    WHERE
-        dayofweek(production_date) BETWEEN 2 AND 6
     GROUP BY 
     	production_date
     ORDER BY 
@@ -17,7 +15,7 @@ WITH kpi_asset_ut AS (
 )
 
 SELECT 
-    date_format(date_trunc('week',production_date),'yyyy-MM-dd') as date, 
+    date_format(date_add(date_trunc('week', production_date), -1),'yyyy-MM-dd') as date, 
     (sum(run_time_hours)/sum(calendar_time))* 100 as value,
     sum(run_time_minutes) as run_time_minutes,
     sum(labor_minutes) as labor_minutes,
@@ -27,6 +25,6 @@ SELECT
 FROM 
     kpi_asset_ut
 GROUP BY
-    date_trunc('week',production_date)
+    date_add(date_trunc('week', production_date), -1)
 ORDER BY
-    date_trunc('week',production_date)
+    date_add(date_trunc('week', production_date), -1)

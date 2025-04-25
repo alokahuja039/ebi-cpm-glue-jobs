@@ -1,5 +1,5 @@
 SELECT 
-    date_format(date_trunc('week',production_date),'yyyy-MM-dd') as date,
+    date_format(date_add(date_trunc('week', posting_date), -1),'yyyy-MM-dd') as date,
     company,
     sum(pounds_out) as sum_pounds_out,
     sum(pounds_in) as sum_pounds_in,
@@ -10,6 +10,6 @@ SELECT
 FROM
     pounds_in_out_daily 
 GROUP BY 
-    date_trunc('week',production_date),company
+    date_add(date_trunc('week', posting_date), -1),company
 ORDER BY 
-    date_trunc('week',production_date),company
+    date_add(date_trunc('week', posting_date), -1),company
