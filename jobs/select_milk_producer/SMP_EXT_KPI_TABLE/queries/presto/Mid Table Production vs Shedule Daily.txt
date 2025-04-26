@@ -1,13 +1,40 @@
+with completed_work_daily as
+(
+    SELECT
+        "production date" as production_date,
+        company,
+        sum(Quantity) as completed_work
+    FROM
+        production_output
+    GROUP BY
+        "production date", company
+),
+planned_work_daily as
+(
+    SELECT
+        "production date" as production_date,
+        company,
+        sum("output qty") as planned_work
+    FROM
+        schedule_snapshot_weekly
+    GROUP BY
+        "production date", company
+)
+
 select 
-    po."production date" as production_date, 
-    po.company, 
-    sum(po.quantity) as completed_work,
-    sum(ss."output qty") as planed_work
-from 
-    production_output  as po 
-inner join 
-    schedule_snapshot_weekly as ss on po."production date"= ss."production date" and po.Company = ss.Company
-group by 
-    po."production date", po.Company
-order by 
-    po."production date", po.company
+    (CASE
+        WHEN cw.production_date IS NULL THEN pw.production_date
+        WHEN pw.production_date IS NULL THEN cw.production_date
+        ELSE pw.production_date
+        END) as production_date
+    , (CASE
+        WHEN (cw.company is null) or (cw.company = '') THEN pw.company
+        WHEN (pw.company is null) or (pw.company = '') THEN cw.company
+        ELSE pw.company
+        END) as company
+   , completed_work
+   , planned_work
+FROM 
+    completed_work_daily as cw
+FULL OUTER JOIN
+    planned_work_daily as pw on cw.production_date= pw.production_date and cw.Company = pw.Company
