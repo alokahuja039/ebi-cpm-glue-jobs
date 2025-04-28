@@ -1,5 +1,5 @@
 SELECT 
-    date_format(date_trunc('week', production_date), 'yyyy-MM-dd') AS date,
+    date_format(date_add(date_trunc('week', production_date), -1), 'yyyy-MM-dd') AS date,
     SUM(eaches)/SUM(labor_hours) AS value,
     company,
     SUM(labor_hours) AS labor_hour,
@@ -7,5 +7,5 @@ SELECT
     SUM(eaches) AS eaches 
 FROM 
     labor_and_pounds_per_day
-GROUP BY date_trunc('week', production_date), company
-ORDER BY date_trunc('week', production_date), company
+GROUP BY date_add(date_trunc('week', production_date), -1), company
+ORDER BY date_add(date_trunc('week', production_date), -1), company
