@@ -1,0 +1,16 @@
+SELECT 
+    date_format(date_trunc('month',production_date),'%Y-%m-%d') as date,
+    sum(net_production) as net_production,
+    sum(hours_sheduled) as hours_sheduled,
+    sum(max_output) as max_output,
+    sum(target_rate) as target_rate,
+    CASE
+        WHEN sum(max_output) != 0  THEN (sum(net_production)/sum(max_output))*100 
+        ELSE 0
+    END as value
+FROM
+    production_performance_daily 
+GROUP BY 
+    date_trunc('month',production_date)
+ORDER BY 
+    date_trunc('month',production_date)

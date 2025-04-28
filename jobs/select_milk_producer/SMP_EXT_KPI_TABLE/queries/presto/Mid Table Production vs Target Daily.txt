@@ -1,0 +1,44 @@
+with production_output_daily as
+(
+    SELECT
+        "production date" as production_date,
+        company,
+        sum(Quantity) as net_production
+    FROM
+        production_output
+    GROUP BY
+        "production date", company
+),
+production_performance_daily as
+(
+    SELECT
+        "production date" as production_date,
+        company,
+        count(1) as hours_sheduled, 
+        sum("max output qty") as max_output,
+        sum("max output qty")/count(1) as target_rate
+    FROM
+        production_performance
+    GROUP BY
+        "production date", company
+)
+
+select 
+    (CASE
+        WHEN po.production_date IS NULL THEN pp.production_date
+        WHEN pp.production_date IS NULL THEN po.production_date
+        ELSE pp.production_date
+        END) as production_date
+    , (CASE
+        WHEN (po.company is null) or (po.company = '') THEN pp.company
+        WHEN (pp.company is null) or (pp.company = '') THEN po.company
+        ELSE pp.company
+        END) as company
+   , net_production
+   , max_output
+   , target_rate
+   , hours_sheduled
+FROM 
+    production_output_daily as po
+FULL OUTER JOIN
+    production_performance_daily as pp on po.production_date= pp.production_date and po.Company = pp.Company
