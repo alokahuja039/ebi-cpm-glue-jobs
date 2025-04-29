@@ -6,6 +6,8 @@ with completed_work_daily as
         sum(Quantity) as completed_work
     FROM
         production_output
+    WHERE 
+        Quantity is not null
     GROUP BY
         "production date", company
 ),
@@ -16,7 +18,9 @@ planned_work_daily as
         company,
         sum("output qty") as planned_work
     FROM
-        schedule_snapshot_weekly
+        schedule_snapshot_weekly}
+    WHERE
+        "output qty" is not null
     GROUP BY
         "production date", company
 )
