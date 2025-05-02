@@ -3,7 +3,7 @@ SELECT
     sum(completed_work) as completed_work,
     sum(planned_work) as planned_work,
     CASE
-        WHEN sum(planned_work) != 0 THEN (sum(completed_work) / sum(planned_work)) * 100
+        WHEN sum(planned_work) != 0 THEN (sum(completed_work) / sum(planned_work))
         ELSE 0
     END as value
 FROM
