@@ -33,7 +33,7 @@ WITH "production_time_sum" AS
 )
 SELECT 
     date("production date") as date, 
-    ("run time hours"/calendar_time)* 100 as value,
+    ("run time hours"/calendar_time) as value,
     company,
     "run time minutes",
     "labor minutes",
