@@ -1,7 +1,7 @@
 SELECT 
     date_format(date_add(date_trunc('week', invoice_date), -1),'yyyy-MM-dd') as date,
     company,
-    (sum(shipments_on_time)/cast(sum(shipments_on_time)+sum(shipments_late) as double))* 100 as value,
+    (sum(shipments_on_time)/cast(sum(shipments_on_time)+sum(shipments_late) as double)) as value,
     sum(shipments_on_time) as shipments_on_time,
     sum(shipments_late) as shipments_late
 FROM 

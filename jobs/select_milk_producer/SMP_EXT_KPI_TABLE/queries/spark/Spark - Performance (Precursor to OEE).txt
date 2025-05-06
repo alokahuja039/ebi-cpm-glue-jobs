@@ -3,7 +3,7 @@ SELECT
     sum(net_production) as net_production,
     sum(max_output) as max_output,
     CASE
-        WHEN sum(max_output) != 0  THEN (sum(net_production)/sum(max_output))*100 
+        WHEN sum(max_output) != 0  THEN (sum(net_production)/sum(max_output))
         ELSE 0
     END as value
 FROM

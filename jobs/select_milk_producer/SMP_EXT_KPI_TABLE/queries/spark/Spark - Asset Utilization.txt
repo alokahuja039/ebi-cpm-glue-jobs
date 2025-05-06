@@ -16,7 +16,7 @@ WITH kpi_asset_ut AS (
 
 SELECT 
     date_format(date_add(date_trunc('week', production_date), -1),'yyyy-MM-dd') as date, 
-    (sum(run_time_hours)/sum(calendar_time))* 100 as value,
+    (sum(run_time_hours)/sum(calendar_time)) as value,
     sum(run_time_minutes) as run_time_minutes,
     sum(labor_minutes) as labor_minutes,
     sum(run_time_hours) as run_time_hours,
