@@ -6,6 +6,8 @@ with production_output_daily as
         sum(Quantity) as net_production
     FROM
         production_output
+    WHERE
+        Quantity is not null
     GROUP BY
         "production date", company
 ),
@@ -14,11 +16,11 @@ production_performance_daily as
     SELECT
         "production date" as production_date,
         company,
-        count(1) as hours_sheduled, 
-        sum("max output qty") as max_output,
-        sum("max output qty")/count(1) as target_rate
+        sum("max output qty") as max_output
     FROM
         production_performance
+    WHERE
+        "max output qty" is not null
     GROUP BY
         "production date", company
 )
@@ -36,8 +38,6 @@ select
         END) as company
    , net_production
    , max_output
-   , target_rate
-   , hours_sheduled
 FROM 
     production_output_daily as po
 FULL OUTER JOIN
