@@ -1,13 +1,13 @@
 WITH date_set AS 
 (
-    SELECT DATE_TRUNC('week', MIN(recruiting_start_date)) AS first_of_week
+    SELECT DATE_ADD(DATE_TRUNC('week', MIN(recruiting_start_date)), -1) AS first_of_week
     FROM job_requisition_historical 
 ),
 
 week_series AS (
     SELECT
         DATE_ADD(first_of_week, n * 7) AS week_start,
-        DATE_ADD(first_of_week, (n + 1) * 7) AS week_end
+        DATE_ADD(first_of_week, (n * 7) + 6) AS week_end
     FROM
         date_set
     CROSS JOIN (
@@ -16,7 +16,6 @@ week_series AS (
     ) AS seq_table
     LATERAL VIEW EXPLODE(seq_table.seq) AS n
 )
-
 
 SELECT 
     ws.week_start AS date,

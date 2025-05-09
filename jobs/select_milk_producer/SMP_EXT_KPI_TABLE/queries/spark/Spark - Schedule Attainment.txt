@@ -1,0 +1,14 @@
+SELECT 
+    date_format(date_add(date_trunc('week', production_date), -1), 'yyyy-MM-dd') as date,
+    sum(completed_work) as completed_work,
+    sum(planned_work) as planned_work,
+    CASE
+        WHEN sum(planned_work) != 0 THEN (sum(completed_work) / sum(planned_work))
+        ELSE 0
+    END as value
+FROM
+    production_schedule_daily 
+GROUP BY 
+    date_add(date_trunc('week', production_date), -1)
+ORDER BY 
+    date

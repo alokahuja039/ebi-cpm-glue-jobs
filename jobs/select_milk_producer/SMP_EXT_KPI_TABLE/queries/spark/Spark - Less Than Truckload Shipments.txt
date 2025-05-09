@@ -1,9 +1,9 @@
 select  
-    date_format(date_trunc('week',posting_date),'yyyy-MM-dd') as date,
+    date_format(date_add(date_trunc('week', posting_date), -1),'yyyy-MM-dd') as date,
     cast(sum(total_shipments)-sum(total_truck_loads) as double)/cast(sum(total_shipments) as double) as value
 from 
-    werehouse_shipment_daily
+    warehouse_shipment_daily
 group by 
-    date_trunc('week',posting_date)
+    date_add(date_trunc('week', posting_date), -1)
 order by 
-    date_trunc('week',posting_date);
+    date_add(date_trunc('week', posting_date), -1);
