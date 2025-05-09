@@ -6,7 +6,7 @@ from awsglue.utils import getResolvedOptions
 from awsglue import DynamicFrame
 from common.tools.init_job import InitGlueJob
 from common.process_data.data_process import GetAndUploadData
-from pyspark.sql.functions import lit, col, regexp_replace
+from pyspark.sql.functions import lit, col, regexp_replace, concat
 
 from functools import reduce
 
@@ -58,8 +58,7 @@ def convert_date(value):
         #    "output": {"bucket_name": "ebi-pro-raw-data",
 #          "output_path": "smp/data/core_kpi_file/"}}]
 for args in data:
-    frequency_dataframes = {
-    }
+    frequency_dataframes = []
     logger.info(str(args))
     files_to_merge = args['files_to_merge']
     merged_file_output = args['output']
@@ -68,7 +67,7 @@ for args in data:
     for file in files_to_merge:
         excel_file_path = f"s3://{file['bucket_name']}/{file['from_source']}"
         company_sheet = "Company Location for Workbook"
-        sheets = ['Weekly', 'Monthly']
+        sheets = ['Goals']
         df = spark.read.format("com.crealytics.spark.excel") \
             .option("dataAddress", f"'{company_sheet}'!A1") \
             .option("header", "false") \
@@ -109,7 +108,10 @@ for args in data:
 
             df = df.filter(df[f'{sheet} Metric'].isNotNull())
             df = df.filter(~col(f'{sheet} Metric').contains("None"))
+            df.withColumn(f"{sheet} Metric", concat(col("Production Line"), lit("separe"), col(f"{sheet} Metric")))
             df = df.withColumn(f'{sheet} Metric', regexp_replace(f'{sheet} Metric', "[^0-9a-zA-Z$]+", "_"))
+
+
 
             melted_df = df.select(f'`{sheet} Metric`', *pivot_categories) \
                 .to_pandas_on_spark() \
@@ -119,25 +121,23 @@ for args in data:
                 .to_spark()
             for column in melted_df.columns[1:]:
 
-                kpi_name = column
+                names_data = column.split("separe")
+                production_line = names_data[0]
+                kpi_name = names_data[1]
                 kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
                                                                                                       lit(company_name)).withColumn("kpi_name",
-                                                                                                      lit(kpi_name))
+                                                                                                      lit(kpi_name)).withColumn("production_line",
+                                                                                                      lit(production_line))
                 kpi_df = kpi_df.filter(kpi_df['value'].isNotNull())
-                key_name = f'{kpi_name}_{sheet}'
-                if not frequency_dataframes.get(key_name):
-                    frequency_dataframes[key_name] = [kpi_df]
-                else:
-                    frequency_dataframes[key_name].append(kpi_df)
 
-    for freq, dfs in frequency_dataframes.items():
-        if dfs:
-            unified_df = reduce(lambda a, b: a.union(b), dfs)
-            if freq[0]=='_':
-                freq = freq[1:]
-            output_path = f"{merged_file_output['output_path']}{freq.replace('`', '')}/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
-            get_upload_data = GetAndUploadData(glue_job, {}, {})
-            unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
-            GetAndUploadData.delete_info_s3(merged_file_output['bucket_name'], output_path)
-            get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
-                                                 f"{freq.replace('`', '')}.parquet",coalesce=False)
+                frequency_dataframes.append(kpi_df)
+
+
+
+    unified_df = reduce(lambda a, b: a.union(b), frequency_dataframes)
+    output_path = f"{merged_file_output['output_path']}goals/year={tdy_year}/month={tdy_month}/day={tdy_day}/"
+    GetAndUploadData.delete_info_s3(merged_file_output['bucket_name'], output_path)
+    get_upload_data = GetAndUploadData(glue_job, {}, {})
+    unified_df = DynamicFrame.fromDF(unified_df, glue_job.glue_context, "df_cont")
+    get_upload_data.upload_data_one_file(unified_df, output_path, merged_file_output['bucket_name'],
+                                         "goals.parquet", coalesce=False)
