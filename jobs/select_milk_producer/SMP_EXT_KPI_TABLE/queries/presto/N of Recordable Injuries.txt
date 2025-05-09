@@ -1,0 +1,4 @@
+select date,
+       ri_total_recordables as value,
+       ri_total_recordables
+from osha_monthly_accumulated
