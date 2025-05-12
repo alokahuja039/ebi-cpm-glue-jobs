@@ -105,12 +105,13 @@ for args in data:
                     column,
                     col(column).cast("double")
                 )
-
+            sheet = sheet.replace('s','')
             df = df.filter(df[f'{sheet} Metric'].isNotNull())
             df = df.filter(~col(f'{sheet} Metric').contains("None"))
-            df.withColumn(f"{sheet} Metric", concat(col("Production Line"), lit("separe"), col(f"{sheet} Metric")))
+            df = df.withColumn(f"{sheet} Metric", concat(col("Production Line"), lit("separe"), col(f"{sheet} Metric")))
             df = df.withColumn(f'{sheet} Metric', regexp_replace(f'{sheet} Metric', "[^0-9a-zA-Z$]+", "_"))
-
+            df = df.filter(df[f'{sheet} Metric'].isNotNull())
+            df = df.filter(~col(f'{sheet} Metric').contains("None"))
 
 
             melted_df = df.select(f'`{sheet} Metric`', *pivot_categories) \
@@ -120,11 +121,10 @@ for args in data:
                 .reset_index() \
                 .to_spark()
             for column in melted_df.columns[1:]:
-
                 names_data = column.split("separe")
                 production_line = names_data[0]
                 kpi_name = names_data[1]
-                kpi_df = melted_df.selectExpr(['index as date', f'`{kpi_name}` as value']).withColumn("Company",
+                kpi_df = melted_df.selectExpr(['index as date', f'`{column}` as value']).withColumn("Company",
                                                                                                       lit(company_name)).withColumn("kpi_name",
                                                                                                       lit(kpi_name)).withColumn("production_line",
                                                                                                       lit(production_line))
