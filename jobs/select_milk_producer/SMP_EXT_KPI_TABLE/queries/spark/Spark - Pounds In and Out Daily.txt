@@ -1,11 +1,47 @@
 SELECT 
-    `production date` as production_date,
-    company,
-    SUM(CASE WHEN `entry type`='Output' THEN `pounds` ELSE 0 END) as pounds_out,
-    (-1)*SUM(CASE WHEN `entry type`='Consumption' THEN `pounds` ELSE 0 END) as pounds_in
-FROM
-    item_ledger 
-WHERE 
-    uom = 'LBS' 
-GROUP BY 
-    `production date`, company
+    Company, 
+    `routing no.` AS routing_no, 
+    `wo number` AS wo_number, 
+    `start date` AS start_date, 
+    consumptionQty, 
+    outputQty, 
+FROM (
+    SELECT 
+        prodOrder.Company, 
+        prodOrder.`routing no.`, 
+        prodOrder.`wo number`, 
+        prodOrder.`start date`,
+        (
+            SELECT SUM(ComponentQuantity)
+            FROM (
+                SELECT 
+                    itemLedger.`Item No` AS ItemNumber,
+                    COALESCE(ABS(SUM(itemLedger.Quantity)), 0) AS ComponentQuantity
+                FROM item_ledger AS itemLedger 
+                INNER JOIN item AS item 
+                    ON item.Company = itemLedger.Company 
+                    AND itemLedger.`Item No` = item.`Item No`
+                WHERE itemLedger.`Order No` = prodOrder.`WO Number` 
+                    AND itemLedger.`Entry Type` = 'Consumption' 
+                    AND item.`Base Unit of Measure` = 'LBS'
+                GROUP BY itemLedger.`Item No`
+                HAVING SUM(itemLedger.Quantity) <= 0  
+            ) AS t_consumption
+        ) AS consumptionQty,
+        
+        (
+            SELECT COALESCE(SUM(Quantity / item.`Qty. Per LB`), 0)
+            FROM item_ledger AS itemLedger
+            INNER JOIN item AS item 
+                ON item.Company = itemLedger.Company 
+                AND item.`Item No` = itemLedger.`Item No` 
+                AND item.`Qty. Per LB` <> 0
+            WHERE itemLedger.`Order No` = prodOrder.`WO Number` 
+                AND itemLedger.`Entry Type` = 'Output'
+        ) AS outputQty
+    FROM production_order AS prodOrder
+    WHERE prodOrder.Status = 'Finished' 
+        AND prodOrder.`Start date` >= CAST('2024-01-01' AS DATE)
+) AS t_yieldData
+WHERE consumptionQty <> 0 AND outputQty <> 0
+ORDER BY `Start date` DESC
