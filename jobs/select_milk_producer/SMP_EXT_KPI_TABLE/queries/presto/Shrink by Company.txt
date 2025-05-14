@@ -1,15 +1,15 @@
 SELECT 
-    date_format(date_trunc('week',production_date),'%Y-%m-%d') as date,
+    date_format(date_trunc('week',start_date),'%Y-%m-%d') as date,
     company,
-    sum(pounds_out) as sum_pounds_out,
-    sum(pounds_in) as sum_pounds_in,
+    sum(consumptionQty),
+    sum(outPutQty),
     CASE
-        WHEN sum(pounds_in) != 0  THEN sum(pounds_out)/sum(pounds_in) 
+        WHEN sum(consumptionQty) != 0  THEN 1 - sum(outPutQty) / sum(consumptionQty)
         ELSE 0
     END as value
 FROM
     pounds_in_out_daily 
 GROUP BY 
-    date_trunc('week',production_date),company
+    date_trunc('week',start_date),company
 ORDER BY 
-    date_trunc('week',production_date),company
+    date_trunc('week',start_date),company
