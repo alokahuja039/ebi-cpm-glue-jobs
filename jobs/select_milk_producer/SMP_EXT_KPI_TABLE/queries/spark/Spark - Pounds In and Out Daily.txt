@@ -4,7 +4,7 @@ SELECT
     `wo number` AS wo_number, 
     `start date` AS start_date, 
     consumptionQty, 
-    outputQty, 
+    outputQty
 FROM (
     SELECT 
         prodOrder.Company, 
