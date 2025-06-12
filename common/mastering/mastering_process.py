@@ -5,7 +5,7 @@ from awsglue import DynamicFrame
 from awsglue.transforms import ResolveChoice, ApplyMapping
 
 from common.tools.init_job import InitGlueJob
-
+from datetime import datetime, timedelta
 
 
 class GetAndUploadMaster:
@@ -78,5 +78,45 @@ class GetAndUploadMaster:
         path_s3 = f"s3://{self.master_bucket['bucket_name']}/{self.master_bucket['client_id']}/{self.master_bucket['database']}/{self.from_source['table_name']}"
         partition = self.glue_job.args['schema']['particion_master']
         frame.toDF().write.partitionBy(partition).mode("append").parquet(path_s3)
+
+
+    @staticmethod
+    def generate_dates_partitions(start_date_str, end_date_str, prefix=''):
+        start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
+        end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
+
+        result = []
+        current_date = start_date
+
+        while current_date <= end_date:
+            year, month, day = current_date.year, current_date.month, current_date.day
+
+            # Check for a complete year
+            if current_date.month == 1 and current_date.day == 1:
+                next_year_date = datetime(year + 1, 1, 1)
+                last_day_of_year = datetime(year, 12, 31)
+                if last_day_of_year <= end_date:
+                    result.append(f"{prefix}year={year}")
+                    current_date = next_year_date
+                    continue
+
+            # Full month check
+            if day == 1:
+                # Handle December to January transition
+                if month == 12:
+                    next_month_start = datetime(year + 1, 1, 1)
+                else:
+                    next_month_start = datetime(year, month + 1, 1)
+
+                if next_month_start <= end_date + timedelta(days=1):
+                    result.append(f"{prefix}year={year}/month={str(month).zfill(2)}")
+                    current_date = next_month_start
+                    continue
+
+            # Individual day
+            result.append(f"{prefix}year={year}/month={str(month).zfill(2)}/day={str(day).zfill(2)}")
+            current_date += timedelta(days=1)
+        return result
+
 
 
