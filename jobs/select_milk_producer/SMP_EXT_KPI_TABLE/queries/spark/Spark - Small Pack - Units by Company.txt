@@ -21,7 +21,7 @@ SELECT
 FROM 
     kpi_counts_types_week 
 WHERE 
-    routing_no in ('NL-SMALL PACK BLEND','NL-SMALL PACK FILL') 
+    routing_no in ('NL-SMALL PACK FILL')
 GROUP BY 
     semana_inicio, company
 ORDER BY 

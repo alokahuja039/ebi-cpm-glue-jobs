@@ -1,6 +1,6 @@
 select 
     `posting date` as posting_date,
-    company,
+    name_visual as company,
     customerid,
     sum(`expected freight`) as total_expected_freight,
     sum(`actual freight`) as total_actual_freight,
@@ -10,9 +10,10 @@ select
     sum(pallets) as total_pallets
 from 
     posted_warehouse_shipment_header
+left join standard_name_facilities on company_name = company
 where
     customerid is not null
 group by 
-    `posting date`,company,customerid
+    `posting date`,name_visual,customerid
 order by 
-    `posting date`,company,customerid
+    `posting date`,name_visual,customerid

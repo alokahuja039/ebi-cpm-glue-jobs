@@ -1,5 +1,6 @@
-SELECT 
-    Company, 
+WITH kpi_before_names AS (
+SELECT
+    company,
     `routing no.` AS routing_no, 
     `wo number` AS wo_number, 
     `start date` AS start_date, 
@@ -45,3 +46,20 @@ FROM (
 ) AS t_yieldData
 WHERE consumptionQty <> 0 AND outputQty <> 0
 ORDER BY `Start date` DESC
+
+
+)
+SELECT
+    CASE
+        WHEN routing_no like 'NL-%' THEN 'MHF - NL'
+        WHEN routing_no like 'TO-%' THEN 'MHF - TO'
+    ELSE
+        name_visual
+    END AS company,
+    routing_no,
+    wo_number,
+    start_date,
+    consumptionQty,
+    outputQty
+FROM kpi_before_names
+left join standard_name_facilities on company_name = company

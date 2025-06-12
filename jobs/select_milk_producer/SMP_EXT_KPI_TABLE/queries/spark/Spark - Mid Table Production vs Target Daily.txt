@@ -3,28 +3,30 @@ with production_output_daily as
     SELECT
         `production date` as production_date,
         company,
-        sum(Quantity) as net_production
+        sum(Quantity) as net_production,
+        `routing no` as routing_no
     FROM
         production_output
     WHERE 
         Quantity is not null
     GROUP BY
-        `production date`, company
+        `production date`, company, `routing no`
 ),
 production_performance_daily as
 (
     SELECT
         `production date` as production_date,
         company,
-        sum(`max output qty`) as max_output
+        sum(`max output qty`) as max_output,
+        `routing no.` as routing_no
     FROM
         production_performance
     WHERE
         `max output qty` is not null
     GROUP BY
-        `production date`, company
-)
-
+        `production date`, company, `routing no.`
+),
+kpi_before_names AS (
 select 
     (CASE
         WHEN po.production_date IS NULL THEN pp.production_date
@@ -38,7 +40,26 @@ select
         END) as company
    , net_production
    , max_output
+   , (CASE
+        WHEN (po.routing_no is null) or (po.routing_no = '') THEN pp.routing_no
+        WHEN (pp.routing_no is null) or (pp.routing_no = '') THEN po.routing_no
+        ELSE pp.routing_no
+        END) as routing_no
 FROM 
     production_output_daily as po
 FULL OUTER JOIN
-    production_performance_daily as pp on po.production_date= pp.production_date and po.Company = pp.Company
+    production_performance_daily as pp on po.production_date= pp.production_date and po.Company = pp.Company and po.routing_no = pp.routing_no
+)
+SELECT
+    production_date,
+    CASE
+            WHEN routing_no like 'NL-%' THEN 'MHF - NL'
+            WHEN routing_no like 'TO-%' THEN 'MHF - TO'
+            ELSE
+                name_visual
+        END AS company,
+    net_production,
+    max_output,
+    routing_no
+FROM kpi_before_names
+left join standard_name_facilities on company_name = company

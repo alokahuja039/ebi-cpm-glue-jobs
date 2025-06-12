@@ -2,53 +2,123 @@ WITH production_output_sum AS
 (
     SELECT
         `production date`,
-        CAST(SUM(eaches) as double)/cast(1000000 as double) AS eaches_in_1m,
-        company
+        CAST(SUM(pounds) as double)/cast(1000000 as double) AS pounds_in_1m,
+        `routing no`,
+        name_visual
     FROM
         production_output
+    LEFT JOIN 
+        smp_pro_kpis.standard_name_facilities 
+        ON company_name = company
     GROUP BY
-        `production date`, company
+        `production date`, name_visual,`routing no`
     ORDER BY
-        `production date`, company ASC
+        `production date`, name_visual,`routing no`
 ),
-complaints_daily AS (
-    select
-        `created date` as created_date,
-        company,
-        category,
-        count(1) as complaints
-    from complaints
-    where company not in ('SSN')
-    group by `created date`,company,category
-    order by `created date`,company,category
-),
-complaints_sum AS
+
+complaints_routing as
 (
-   SELECT
-     company
-   , created_date as `production date`
-   , cast(sum(`complaints`) as double) complaints
+SELECT 
+    c.*,
+    cl.routing_no
+FROM 
+    complaints c
+INNER JOIN 
+    (SELECT 
+        `Complaint No.` as complaint_no, 
+        company, 
+        category, 
+        MAX(`Routing No.`) AS routing_no
+     FROM 
+        complaint_line
+     GROUP BY 
+        `Complaint No.`, 
+        Company, 
+        Category
+    ) cl
+ON 
+    c.`Complaint No.` = cl.complaint_no
+    AND c.Company = cl.Company 
+    AND c.Category = cl.Category
+WHERE
+	c.company not in ('SSN') and valid > 0
+	AND cl.routing_no not in ('CONTRACT BLENDING','CONTRACT BLENDING 2')
+),
 
-   FROM
-     complaints_daily
-   GROUP BY `production date`, company
-)
+complaints_daily as 
+(
+    SELECT
+        `created date` as `production date`,
+        name_visual,
+        routing_no,
+        cast(count(1) as double) as complaints
+    FROM complaints_routing c
+    LEFT JOIN smp_pro_kpis.standard_name_facilities on company_name = company
+    WHERE company NOT IN ('SSN') AND valid > 0 AND category IN ('QUALITY', 'SERVICE')
+    GROUP BY `created date`,name_visual, routing_no
+    ORDER BY `created date`,name_visual, routing_no
+),
 
+kpi_before_names AS (
    SELECT
    (CASE
         WHEN cs.`production date` IS NULL THEN pos_.`production date`
         WHEN pos_.`production date` IS NULL THEN cs.`production date`
         ELSE pos_.`production date`
         END) as production_date
-   , cs.complaints
+    , (CASE
+        WHEN cs.complaints is null THEN 0
+        ELSE cs.complaints
+        END) as complaints
    , (CASE
-        WHEN (cs.company is null) or (cs.company = '') THEN pos_.company
-        WHEN (pos_.company is null) or (pos_.company = '') THEN cs.company
-        ELSE cs.company
-        END) as company
-   , pos_.eaches_in_1m
+        WHEN (cs.name_visual is null) or (cs.name_visual = '') THEN pos_.name_visual
+        WHEN (pos_.name_visual is null) or (pos_.name_visual = '') THEN cs.name_visual
+        ELSE cs.name_visual
+        END) as name_visual
+    , (CASE
+        WHEN (cs.routing_no is null) or (cs.routing_no = '') THEN pos_.`routing no`
+        WHEN (pos_.`routing no` is null) or (pos_.`routing no` = '') THEN cs.routing_no
+        ELSE cs.routing_no
+        END) as routing_no
+    , (CASE
+        WHEN pos_.pounds_in_1m is null THEN 0
+        ELSE pos_.pounds_in_1m
+        END) as pounds_in_1m
 
 
    FROM
-     (complaints_sum cs
-   FULL OUTER JOIN production_output_sum pos_ ON (cs.`production date` = pos_.`production date`) AND (cs.company = pos_.company))
+     (complaints_daily cs
+   FULL OUTER JOIN production_output_sum pos_ 
+        ON (cs.`production date` = pos_.`production date`) 
+        AND (cs.name_visual = pos_.name_visual) 
+        AND (cs.routing_no = pos_.`routing no`))
+),
+pounds_in_1M_and_complaints_routing as
+(
+SELECT
+    CASE
+        WHEN routing_no like 'NL-%' THEN 'MHF - NL'
+        WHEN routing_no like 'TO-%' THEN 'MHF - TO'
+        ELSE name_visual
+    END AS company,
+    production_date,
+    complaints,
+    pounds_in_1m
+FROM   
+    kpi_before_names
+ORDER by
+    production_date DESC
+)
+
+SELECT
+    company,
+    production_date,
+    sum(complaints) as complaints,
+    sum(pounds_in_1m) as pounds_in_1m
+FROM   
+    pounds_in_1M_and_complaints_routing
+GROUP by
+    production_date, company
+ORDER by
+    production_date DESC, company
+

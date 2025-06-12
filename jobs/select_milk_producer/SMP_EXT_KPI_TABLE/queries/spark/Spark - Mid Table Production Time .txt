@@ -1,5 +1,10 @@
    SELECT
-     company
+    CASE
+        WHEN `production line` like 'NL-%' THEN 'MHF - NL'
+        WHEN `production line` like 'TO-%' THEN 'MHF - TO'
+        ELSE
+            name_visual
+    END AS company
    , `production date` as production_date
    , `production line` as routing_no
    , sum(`run time minutes`) as run_time_minutes
@@ -9,4 +14,5 @@
    , 24 calendar_time
    FROM
      production_time
-   GROUP BY `production line`, company, `production date`
+    left join standard_name_facilities on company_name = company
+   GROUP BY `production line`, name_visual, `production date`
