@@ -7,7 +7,8 @@ SELECT
         ELSE 0
     END as value
 FROM
-    pounds_in_out_daily 
+    pounds_in_out_daily
+WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
 GROUP BY 
     date_add(date_trunc('week', start_date), -1)
 ORDER BY 

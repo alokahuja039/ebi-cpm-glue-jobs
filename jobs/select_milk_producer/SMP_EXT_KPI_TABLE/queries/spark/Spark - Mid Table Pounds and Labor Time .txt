@@ -2,46 +2,34 @@ WITH production_output_sum AS
 (
     SELECT
         `production date`,
-        SUM(eaches) AS eaches,
-        company
+        SUM(pounds) AS pounds,
+        company,
+        `routing no` as routing_no
     FROM
         production_output
     GROUP BY
-        `production date`, company
+        `production date`, company, `routing no`
     ORDER BY
-        `production date`, company ASC
+        `production date`, company, `routing no` ASC
 ),
 production_time_sum AS 
 (
    SELECT
      company
    , productionlineid
-   , `production line`
+   , `production line` as routing_no
    , `production date`
    , sum(`run time minutes`) `run time minutes`
-   , sum(`labor minutes`) `labor minutes`
+   , sum(`labor minutes`) labor_minutes
    , (sum(`run time minutes`) / 60) `run time hours`
-   , (sum(`labor minutes`) / 60) `labor hours`
+   , (sum(`labor minutes`) / 60) labor_hours
    , 24 calendar_time
    , productionlinedwid
    FROM
      production_time
    GROUP BY `production line`, company, productionlineid, `production line`, `production date`, productionlinedwid
 ),
-kpi_asset_ut AS 
-(
-   SELECT
-     `production date`
-   , sum(`run time minutes`) run_time_minutes
-   , sum(`labor minutes`) labor_minutes
-   , sum(`run time hours`) run_time_hours
-   , sum(`labor hours`) labor_hours
-   , sum(calendar_time) calendar_time
-   , company
-   FROM
-     production_time_sum
-   GROUP BY `production date`, company
-)
+kpi_before_names AS (
    SELECT
    (CASE
         WHEN lhw.`production date` IS NULL THEN pos_.`production date`
@@ -55,10 +43,29 @@ kpi_asset_ut AS
         WHEN (pos_.company is null) or (pos_.company = '') THEN lhw.company
         ELSE lhw.company
         END) as company
-   , pos_.eaches
+   , pos_.pounds
+   , (CASE
+        WHEN (lhw.routing_no is null) or (lhw.routing_no = '') THEN pos_.routing_no
+        WHEN (pos_.routing_no is null) or (pos_.routing_no = '') THEN lhw.routing_no
+        ELSE pos_.routing_no
+        END) as routing_no
 
 
    FROM
-     (kpi_asset_ut lhw
-   FULL OUTER JOIN production_output_sum pos_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pos_.company))
-
+     (production_time_sum lhw
+   FULL OUTER JOIN production_output_sum pos_ ON (lhw.`production date` = pos_.`production date`) AND (lhw.company = pos_.company) AND (lhw.routing_no = pos_.routing_no) )
+)
+SELECT
+    production_date,
+    labor_hours,
+    labor_minutes,
+    CASE
+        WHEN routing_no like 'NL-%' THEN 'MHF - NL'
+        WHEN routing_no like 'TO-%' THEN 'MHF - TO'
+        ELSE
+            name_visual
+    END AS company,
+    pounds,
+    routing_no
+FROM kpi_before_names
+left join standard_name_facilities on company_name = company
