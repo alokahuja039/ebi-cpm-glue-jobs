@@ -1,7 +1,6 @@
 import uuid
 from typing import Dict
 
-from awsglue import DynamicFrame
 from awsglue.transforms import ResolveChoice, ApplyMapping
 
 from common.tools.init_job import InitGlueJob
