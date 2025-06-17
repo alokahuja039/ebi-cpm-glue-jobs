@@ -1,5 +1,4 @@
 import sys
-from awsglue.transforms import ResolveChoice
 from awsglue.utils import getResolvedOptions
 
 import logging
