@@ -1,9 +1,25 @@
-SELECT 
+WITH single_shipment as(
+
+SELECT count(*),
+       `Invoice No`,
+       `Invoice Date`,
+       `Customer Name`,
+       `Customer No`,
+       `Sales Order No`,
+       `Original Shipment Date`,
+       `Whse Shipment Date`,
+       `Whse Shipment No`,
+       `Days Late - Shipment`,
+       `Shipment Timeliness`
+FROM Sales
+group by `Invoice No`, `Invoice Date`, `Customer Name`,`Customer No`, `Sales Order No`, `Original Shipment Date`,
+         `Whse Shipment Date`, `Whse Shipment No`, `Days Late - Shipment`, `Shipment Timeliness`
+order by `Days Late - Shipment`, `Customer Name` asc
+) SELECT
     `Invoice Date` as invoice_date,
-    Company as company, 
+    name_visual as company,
     `Customer No` as customer_no,
-    `Sales Order No` as sales_order_no, 
-    `Item No` as item_no, 
+    `Sales Order No` as sales_order_no,
     SUM
     (
         CASE
@@ -19,16 +35,15 @@ SELECT
         END
     ) AS shipments_on_time
 FROM 
-    sales 
+    sales
+left join standard_name_facilities on company_name = Company
 GROUP BY
     `Invoice Date`,
-    Company, 
+    name_visual,
     `Customer No`, 
-    `Sales Order No`, 
-    `Item No`
+    `Sales Order No`
 ORDER BY
     `Invoice Date`,
-    Company, 
+    name_visual,
     `Customer No`, 
-    `Sales Order No`, 
-    `Item No`
+    `Sales Order No`

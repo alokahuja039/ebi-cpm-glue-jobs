@@ -54,6 +54,9 @@ termination_voluntary_table = glueContext.create_dynamic_frame.from_catalog(data
                                                                             table_name="terminations_voluntary",
                                                                             transformation_ctx="termination_voluntary_table")
 
+standard_name_facilities_table = glueContext.create_dynamic_frame.from_catalog(database="smp_pro_kpis",
+                                                                            table_name="standard_name_facilities",
+                                                                            transformation_ctx="standard_name_facilities_table")
 # Get the most recent active employee information
 SqlQuery1 = '''
 select company,
@@ -284,7 +287,22 @@ WHERE concat(cast(employee_id as string),cast(hire_date as string)) IN (select c
 
 spark.sql(SqlQuerySpacialCase)
 
+################## Change de name of the companies for the standards ones ##################
+standard_name_facilities_table.toDF().createOrReplaceTempView("standard_name_facilities_view")
+
+SqlQuery_standard_names = '''
+MERGE INTO glue_catalog.smp_workday_master.active_employee_history AS t
+    USING standard_name_facilities_view AS s 
+    ON t.location= s.company_name
+    WHEN MATCHED 
+            THEN UPDATE SET 
+                t.company = s.name_visual
+'''
+
+spark.sql(SqlQuery_standard_names)
 ################## Creation of a unique parquet file ##################
+
+
 
 active_employee_history_table_df = glueContext.create_data_frame.from_catalog(database="smp_workday_master",
                                                                               table_name="active_employee_history")

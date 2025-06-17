@@ -19,7 +19,7 @@ SELECT
 FROM 
     kpi_counts_types_week 
 WHERE 
-    routing_no in ('CAN 1','CAN 2','CAN 3') 
+    routing_no in ('CAN 1','CAN 2','CAN 3', 'ROTARY 1')
 GROUP BY 
     semana_inicio
 ORDER BY 

@@ -40,6 +40,9 @@ courses_historical_table_df = glueContext.create_dynamic_frame.from_catalog(data
                                                                             table_name="courses_historical",
                                                                        transformation_ctx="dm_student_detail_table")
 
+standard_name_facilities_table = glueContext.create_dynamic_frame.from_catalog(database="smp_pro_kpis",
+                                                                            table_name="standard_name_facilities",
+                                                                            transformation_ctx="standard_name_facilities_table")
 
 sql_clean_lp_report ='''select *
 from (select row_number() over
@@ -286,19 +289,21 @@ cast(student_key as varchar(255)) as student_key,
 parent_key,                                                       
 date_of_hire,                                                                   
 date_of_termination,                                                            
-user_worksite,                                                                             
+name_visual as company,                                                                            
 s_change_date,                                                                  
 year,                                                                                                    
 month,                                                                                                   
 day
 from
 data_union_update
+    left join standard_name_facilities on company_name = user_worksite
 '''
 
 
 
 data_union_update = spark_data_t.sparkSqlQuery(query=data_union_update_cleaned,
-                                                 mapping={"data_union_update": data_union_update},
+                                                 mapping={"data_union_update": data_union_update,
+                                                          "standard_name_facilities":standard_name_facilities_table},
                                                  transformation_ctx="data_union_update_cleaned")
 
 
@@ -331,17 +336,19 @@ cast(student_key as varchar(255)) as student_key,
 parent_key,                                                       
 date_of_hire,                                                                   
 date_of_termination,                                                            
-user_worksite,                                                                             
+name_visual as company,                                                                             
 s_change_date,                                                                  
 year,                                                                                                    
 month,                                                                                                   
 day
 from
 historical_data_today
+    left join standard_name_facilities on company_name = user_worksite
 '''
 
 historical_data_today = spark_data_t.sparkSqlQuery(query=historical_data_today_clean,
-                                                 mapping={"historical_data_today": historical_data_today},
+                                                 mapping={"historical_data_today": historical_data_today,
+                                                          "standard_name_facilities":standard_name_facilities_table},
                                                  transformation_ctx="historical_data_today_clean")
 
 historical_data_today_compress = historical_data_today.coalesce(1)

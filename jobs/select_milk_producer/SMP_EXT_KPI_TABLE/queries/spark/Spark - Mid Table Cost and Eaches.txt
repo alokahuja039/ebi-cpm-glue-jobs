@@ -1,18 +1,73 @@
-SELECT
-    il.`production date` AS production_date,
-    SUM(il.eaches) AS total_eaches,
-    SUM(ve.`cost amount actual`) AS sum_cost_amount_actual,
-    il.company
-FROM
-    item_ledger il
-JOIN
-    value_entry ve ON il.`entry no`=ve.`item ledger entry no` 
-    AND il.company = ve.company
-WHERE
-    (il.`entry type` = 'Output') 
-GROUP BY
-    il.`production date`,
-    il.company
-ORDER BY
-    il.`production date`,
-    il.company
+with total_direct_labor_cost as (select sum(amount)    amount,
+                                        `posting date`,
+                                        department,
+                                        name_visual as company
+                                 from smp_pro_mhf_scs_dw_data_master.gl_entry
+                                          LEFT JOIN
+                                      smp_pro_kpis.standard_name_facilities
+                                      ON company_name = company
+                                 where `g/l account no.` in ('6100', '6110', '6120', '6150', '6200')
+                                   and department in
+                                       ('210', '220', '230', '240', '250', '260', '270', '280', '290', '310', '320',
+                                        '330', '340')
+                                 group by `posting date`, department, name_visual),
+     total_direct_labor_cost_names as (select amount,
+                                              `posting date`,
+                                              department,
+                                              CASE
+                                                  WHEN `department` in ('310', '320', '330') THEN 'MHF - NL'
+                                                  WHEN `department` in ('340') THEN 'MHF - TO'
+                                                  ELSE
+                                                      company
+                                                  END AS company
+                                       from total_direct_labor_cost),
+     pounds_daily as (SELECT `production date`,
+                             SUM(pounds)  as pounds,
+                             `routing no` AS routing_no,
+                             name_visual  as company
+                      FROM smp_pro_mhf_scs_dw_data_master.production_output
+                               LEFT JOIN
+                           smp_pro_kpis.standard_name_facilities
+                           ON company_name = company
+                      GROUP BY `production date`, name_visual, `routing no`
+                      ORDER BY `production date`, name_visual, `routing no`),
+     pounds_daily_names as (SELECT `production date`,
+                                   pounds,
+                                   routing_no ,
+                                   CASE
+                                       WHEN routing_no like 'NL-%' THEN 'MHF - NL'
+                                       WHEN routing_no like 'TO-%' THEN 'MHF - TO'
+                                       ELSE
+                                           company
+                                       END      AS company
+                            from pounds_daily),
+     direct_pounds as (SELECT `production date` as production_date,
+                              SUM(pounds)       as pounds,
+                              company
+                       FROM pounds_daily_names
+                       WHERE routing_no not in
+                             ('CONTRACT BLENDING MH', 'NL-REBAG', 'NL-RELABEL', 'PILOTPROC', 'PLASMA', 'REBAG',
+                              'RELABEL', 'TO-REBAG')
+                       GROUP BY `production date`, company),
+     total_direct_labor_cost_company as (select sum(amount)       amount,
+                                                `posting date` as production_date,
+                                                company
+                                         from total_direct_labor_cost_names
+                                         group by `posting date`, company)
+select (CASE
+            WHEN cw.production_date IS NULL THEN pw.production_date
+            WHEN pw.production_date IS NULL THEN cw.production_date
+            ELSE pw.production_date
+    END)        as production_date
+        ,
+       pounds   as total_pounds,
+       amount   as sum_cost_amount_actual,
+       (CASE
+            WHEN (cw.company is null) or (cw.company = '') THEN pw.company
+            WHEN (pw.company is null) or (pw.company = '') THEN cw.company
+            ELSE pw.company
+           END) as company
+FROM total_direct_labor_cost_company as cw
+         FULL OUTER JOIN
+     direct_pounds as pw on cw.production_date = pw.production_date and cw.company = pw.company
+

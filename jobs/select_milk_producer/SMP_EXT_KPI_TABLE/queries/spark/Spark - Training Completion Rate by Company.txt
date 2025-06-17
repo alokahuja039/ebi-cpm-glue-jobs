@@ -20,28 +20,49 @@ LATERAL VIEW EXPLODE(seq_table.seq) AS n
 courser_per_individual_company AS (
 SELECT TRIM(company_name) AS individual_user_worksite, ch.*
 FROM courses_historical_compress ch
-LATERAL VIEW EXPLODE(SPLIT(user_worksite, ',')) exploded_table AS company_name
+LATERAL VIEW EXPLODE(SPLIT(company, ',')) exploded_table AS company_name
+),
+ids_for_the_period as (
+SELECT
+        ms.month_start,
+        e.individual_user_worksite,
+        e.student_key
+    FROM
+        month_series ms
+    LEFT JOIN
+        courser_per_individual_company e ON (e.training_end_date < ms.month_end  AND e.training_start_date >= ms.month_start and e.training_start_date < ms.month_end)
+    GROUP BY
+        ms.month_start, e.individual_user_worksite, e.student_key
+
 ),
 total_counts AS
 (
     SELECT
-        ms.month_start,add_months(ms.month_start, 1) AS month_end,
+        ms.month_start,
+        ADD_MONTHS(ms.month_start, 1) AS month_end,
         e.individual_user_worksite,
         COUNT(
-            CASE WHEN e.training_start_date >= ms.month_start
-            AND e.training_start_date < ms.month_end
-            AND e.user_score >= e.passing_score
-            THEN 1 END
+            CASE
+                WHEN e.training_start_date >= ms.month_start
+                 AND e.training_start_date < ms.month_end
+                 AND e.user_score >= e.passing_score
+                THEN 1
+            END
         ) AS success,
         COUNT(
-            CASE WHEN e.training_start_date >= ms.month_start
-            AND e.training_start_date < ms.month_end
-            THEN 1 END
+            CASE
+                WHEN (
+                    (e.training_start_date >= ms.month_start OR
+                    (e.training_start_date IS NULL AND e.student_key IN (SELECT student_key FROM ids_for_the_period idp WHERE idp.month_start = ms.month_start and idp.individual_user_worksite = e.individual_user_worksite )))
+                    AND (e.training_start_date < ms.month_end OR e.training_start_date IS NULL)
+                )
+                THEN 1
+            END
         ) AS total
     FROM
         month_series ms
     LEFT JOIN
-        courser_per_individual_company e ON e.training_end_date < ms.month_end
+        courser_per_individual_company e ON (e.training_end_date < ms.month_end OR e.training_end_date IS NULL)
     GROUP BY
         ms.month_start, e.individual_user_worksite
 )
