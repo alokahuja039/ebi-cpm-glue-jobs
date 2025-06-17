@@ -18,7 +18,7 @@ with osha_monthly_by_company as
           FROM occupational_health_and_safety
           GROUP BY DATE_FORMAT(date, 'yyyy-MM'), company
           ORDER BY date desc)
-SELECT company,
+SELECT name_visual as company,
        date_format(CAST(CONCAT(date, '-01') AS date), 'yyyy-MM-dd') as date,
        SUM(recordable_case_injury_classification_other_recordable) OVER (
            PARTITION BY company
@@ -93,4 +93,5 @@ SELECT company,
        200000                                                     as total_hours_expected
 
 FROM osha_monthly_by_company
+left join standard_name_facilities on company_name = company
 ORDER by date desc

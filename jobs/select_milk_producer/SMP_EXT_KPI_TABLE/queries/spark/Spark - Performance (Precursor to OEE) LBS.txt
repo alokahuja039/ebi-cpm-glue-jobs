@@ -1,6 +1,5 @@
 SELECT 
     date_format(date_trunc('month',production_date),'yyyy-MM-dd') as date,
-    company,
     sum(net_production) as net_production,
     sum(max_output) as max_output,
     CASE
@@ -8,8 +7,8 @@ SELECT
         ELSE 0
     END as value
 FROM
-    production_target_daily 
+    production_target_daily where routing_no in ('PLOW','PRESTON','PLOUGH','AGG','NL-LARGE PACK','NL-SMALL PACK BLEND','AIR','RIB','TO-LARGE PACK')
 GROUP BY 
-    date_trunc('month',production_date),company
+    date_trunc('month',production_date)
 ORDER BY 
-    date_trunc('month',production_date),company
+    date_trunc('month',production_date)

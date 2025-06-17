@@ -1,7 +1,7 @@
 WITH kpi_asset_ut_by_faci AS 
 (
     SELECT
-        company,
+company,
         production_date ,
         sum(run_time_minutes) as run_time_minutes ,
         sum(labor_minutes) as labor_minutes ,
@@ -9,7 +9,8 @@ WITH kpi_asset_ut_by_faci AS
         sum(labor_hours) as labor_hours ,
         sum(calendar_time) as calendar_time
     FROM 
-        production_time_sum 
+        production_time_sum
+    WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
     GROUP BY 
     	company, production_date
     ORDER BY 

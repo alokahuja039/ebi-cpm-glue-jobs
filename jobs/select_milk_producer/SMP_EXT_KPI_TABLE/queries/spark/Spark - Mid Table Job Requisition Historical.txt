@@ -1,9 +1,10 @@
 SELECT
     job_requisition_id, recruiting_start_date, job_requisition, 
     job_requisition_status, close_or_fill_date, position_id,
-    job_requisition_primary_location
+    name_visual as job_requisition_primary_location
 FROM
     job_requisition
+   left join standard_name_facilities on company_name = job_requisition_primary_location
 WHERE
     position_id is not null 
     AND job_requisition_primary_location  NOT IN ('SS - Coopersville') 

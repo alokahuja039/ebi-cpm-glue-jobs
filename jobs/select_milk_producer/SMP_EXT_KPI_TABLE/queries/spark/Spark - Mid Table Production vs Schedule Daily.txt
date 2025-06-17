@@ -3,28 +3,30 @@ with completed_work_daily as
     SELECT
         `production date` as production_date,
         company,
-        sum(Quantity) as completed_work
+        sum(Quantity) as completed_work,
+        `routing no` as routing_no
     FROM
         production_output
     WHERE 
         Quantity is not null
     GROUP BY
-        `production date`, company
+        `production date`, company, `routing no`
 ),
 planned_work_daily as
 (
     SELECT
         `production date` as production_date,
         company,
-        sum(`output qty`) as planned_work
+        sum(`output qty`) as planned_work,
+        `routing no.` as routing_no
     FROM
         schedule_snapshot_weekly
     WHERE
         `output qty` is not null
     GROUP BY
-        `production date`, company
-)
-
+        `production date`, company, `routing no.`
+),
+kpi_before_names AS (
 select 
     (CASE
         WHEN cw.production_date IS NULL THEN pw.production_date
@@ -38,7 +40,26 @@ select
         END) as company
    , completed_work
    , planned_work
+   , (CASE
+        WHEN (cw.routing_no is null) or (cw.routing_no = '') THEN pw.routing_no
+        WHEN (pw.routing_no is null) or (pw.routing_no = '') THEN cw.routing_no
+        ELSE pw.routing_no
+        END) as routing_no
 FROM 
     completed_work_daily as cw
 FULL OUTER JOIN
-    planned_work_daily as pw on cw.production_date= pw.production_date and cw.Company = pw.Company
+    planned_work_daily as pw on cw.production_date= pw.production_date and cw.Company = pw.Company and cw.routing_no = pw.routing_no
+)
+SELECT
+    production_date,
+    CASE
+        WHEN routing_no like 'NL-%' THEN 'MHF - NL'
+        WHEN routing_no like 'TO-%' THEN 'MHF - TO'
+        ELSE
+            name_visual
+    END AS company,
+    completed_work,
+    planned_work,
+    routing_no
+FROM kpi_before_names
+left join standard_name_facilities on company_name = company

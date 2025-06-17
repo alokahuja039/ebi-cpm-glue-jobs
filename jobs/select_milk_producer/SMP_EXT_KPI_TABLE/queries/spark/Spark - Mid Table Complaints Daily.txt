@@ -1,9 +1,55 @@
-select
-    `created date` as created_date,
-    company,
+with complaints_routing as
+(
+SELECT 
+    c.*,
+    cl.routing_no
+FROM 
+    complaints c
+INNER JOIN 
+    (SELECT 
+        `Complaint No.` as complaint_no, 
+        company, 
+        category, 
+        MAX(`Routing No.`) AS routing_no
+     FROM 
+        complaint_line
+     GROUP BY 
+        `Complaint No.`, 
+        Company, 
+        Category
+    ) cl
+ON 
+    c.`Complaint No.` = cl.complaint_no
+    AND c.Company = cl.Company 
+    AND c.Category = cl.Category
+WHERE
+	c.company not in ('SSN') and valid > 0
+	AND cl.routing_no not in ('CONTRACT BLENDING','CONTRACT BLENDING 2')
+),
+complaints_daily as 
+(
+    select
+        `created date` as created_date,
+        name_visual,
+        routing_no,
+        category,
+        count(1) as complaints
+    from complaints_routing c
+    left join smp_pro_kpis.standard_name_facilities on company_name = company
+    where company not in ('SSN') and valid > 0
+    group by `created date`,name_visual,category, routing_no
+    order by `created date`,name_visual,category, routing_no
+)
+
+SELECT 
+    CASE
+        WHEN routing_no like 'NL-%' THEN 'MHF - NL'
+        WHEN routing_no like 'TO-%' THEN 'MHF - TO'
+        ELSE
+            name_visual
+    END AS company,
+    created_date,
+    routing_no,
     category,
-    count(1) as complaints
-from complaints 
-where company not in ('SSN')
-group by `created date`,company,category
-order by `created date`,company,category
+    complaints
+FROM complaints_daily

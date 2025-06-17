@@ -2,7 +2,7 @@ select
     date_format(date_trunc('month', created_date), 'yyyy-MM-dd') as date, 
     sum(complaints) as value 
 from 
-    complaints_daily 
+    complaints_daily where category in ('QUALITY', 'SERVICE')
 group by 
     date_trunc('month',created_date)
 order by 

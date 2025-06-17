@@ -8,7 +8,7 @@ SELECT
         ELSE 0
     END as value
 FROM
-    production_performance_daily 
+    production_target_daily where routing_no in ('ROTARY 1','NL-SMALL PACK FILL','CAN 3','CAN 2','CAN 1')
 GROUP BY 
     date_trunc('month',production_date),company
 ORDER BY 
