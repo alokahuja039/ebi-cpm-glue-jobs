@@ -1,6 +1,8 @@
 import uuid
 from typing import Dict, Any
 
+from common.connect.database_connect import SqlServer
+from common.format.dateutil import get_date_now, get_date_t_1
 from common.process_data.data_process import GetAndUploadData
 from common.tools.init_job import InitGlueJob
 from awsglue.transforms import ApplyMapping
@@ -25,32 +27,21 @@ class GetAndUploadRaw(GetAndUploadData):
         Minio raw client.
     """
 
-    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], connection: Dict[str, str], bucket: Dict[str, Any], chunksize: int) -> None:
+    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], chunksize: int) -> None:
 
         super().__init__(glue_job)
         self.bucket_scope = bucket['scope']
         self.table = table
-        self.connection = connection
         if not self.table.get('name_query'):
             self.table['name_query'] = table['name']
             self.table['name'] = table['name'].replace(' ', '_').replace('"', '')
         self.bucket = bucket
         self.chunksize = chunksize
-        self.schema = connection.get("schema") if connection.get("schema") else table['schema']
-        self.database = connection["database"]
+        self.schema = conn_data.get("schema") if conn_data.get("schema") else table['schema']
+        self.database = conn_data["database"]
         self.format_date = "%Y-%m-%d"
         self.bucket_name = bucket['name']
-
-
-    def mapping_process(self, frame, mapping=None):
-        if mapping is None:
-            mapping = self.create_schema_map()
-        self.log.info(f"mapa: {mapping}")
-        return ApplyMapping.apply(frame=frame
-                                  ,
-
-                                  mappings=mapping,
-                                  transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
+        self.conn = SqlServer(glue_job, conn_data )
 
 
     def _get_extraction_type(self) -> None:
@@ -61,31 +52,29 @@ class GetAndUploadRaw(GetAndUploadData):
         error
             Raised when any method fails, execution is stopped for that table in execution.
         """
-        logging.info("****************** STARTING DATA EXTRACTION ******************")
-
-        conn = SqlServer(self.connection)
+        self.log.info("****************** STARTING DATA EXTRACTION ******************")
         if self.table["extraction_type"] == "bulk":
-            self._process_bulk_data(conn)
+            self._process_bulk_data()
         elif self.table["extraction_type"] == "d-n":
-            self.process_d_n_data(conn)
+            self.process_d_n_data()
         elif self.table["extraction_type"] == "range_date":
-            self._process_range_date_data(conn)
+            self._process_range_date_data()
 
         elif self.table["extraction_type"] == "series_date":
-            self._process_series_data(conn)
+            self._process_series_data()
 
         elif self.table["extraction_type"] == "full":
-            self._process_full_data(conn)
+            self._process_full_data()
 
         elif self.table["extraction_type"] == "perday":
-            self._process_per_day_data(conn)
-        logging.info("****************** ENDING DATA EXTRACTION ******************")
+            self._process_per_day_data()
+        self.log.info("****************** ENDING DATA EXTRACTION ******************")
 
-    def _process_bulk_data(self, conn) -> None:
+    def _process_bulk_data(self) -> None:
         """Logic for BULK type extraction where a complete extraction of the data is performed
             for each partition date(in descending order) in the table to be processed.
         """
-        logging.info("****************** START EXTRACT: BULK ******************")
+        self.log.info("****************** START EXTRACT: BULK ******************")
 
         query = (
             f"SELECT distinct {self.table['partition_field']} FROM {self.schema}."
@@ -99,23 +88,23 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
                 f"WHERE {self.table['partition_field']} = '{date_exc}'"
             )
-            logging.info(f"***** Query: {query_exc}")
+            self.log.info(f"***** Query: {query_exc}")
 
             data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
 
-    def process_d_n_data(self, conn) -> None:
+    def process_d_n_data(self) -> None:
         self.table["start_date"] = today_less_n(self.table['n_days'] + 1, self.format_date)
         self.table["end_date"] = get_date_t_1(self.format_date)
         self._process_range_date_data(conn)
 
-    def _process_range_date_data(self, conn) -> None:
+    def _process_range_date_data(self) -> None:
         """Logic for RANGE DATE type extraction where an extraction is performed given
             a range of dates to be extracted.
         """
-        logging.info("****************** START EXTRACT: RANGE DATE ******************")
+        self.log.info("****************** START EXTRACT: RANGE DATE ******************")
 
         start_date = self._convert_dates(self.table["start_date"])
         end_date = self._convert_dates(self.table["end_date"])
@@ -128,7 +117,7 @@ class GetAndUploadRaw(GetAndUploadData):
         list_date = conn._get_dataframe(query)
         for d in list_date.iloc:
             date_exc = d[0]
-            logging.info(
+            self.log.info(
                 f"****************** Query data from date: {date_exc} ******************"
             )
 
@@ -137,20 +126,20 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
                 f"WHERE ({self.table['partition_field']} = '{date_converted}')"
             )
-            logging.info(f"***** Query: {query_exc}")
+            self.log.info(f"***** Query: {query_exc}")
 
             data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
 
-    def _process_series_data(self, conn) -> None:
+    def _process_series_data(self) -> None:
         """Logic for SERIES DATE type extraction where an extraction is performed given
             certain specific dates to be extracted.
         """
-        logging.info("****************** START EXTRACT: SERIES DATE ******************")
+        self.log.info("****************** START EXTRACT: SERIES DATE ******************")
         for date_exc in self.table["list_dates"]:
-            logging.info(
+            self.log.info(
                 f"****************** Query data from date: {date_exc} ******************"
             )
             date_converted = self._convert_dates(date_exc)
@@ -158,17 +147,17 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
                 f"WHERE {self.table['partition_field']} = '{date_converted}' ORDER BY {self.table['partition_field']} DESC"
             )
-            logging.info(f"***** Query: {query_exc}")
+            self.log.info(f"***** Query: {query_exc}")
 
             data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data_exc, date_exc)
             del data_exc
 
-    def _process_per_day_data(self, conn) -> None:
+    def _process_per_day_data(self) -> None:
         """Logic for PERDAY type extraction where data is extracted with the date of the current day to be
             extracted(delta T1) or with the date of a day prior to the day of execution(delta T-1).
         """
-        logging.info(
+        self.log.info(
             f"****************** START EXTRACT: PERDAY {self.table['delta_type']} ******************"
         )
 
@@ -183,35 +172,37 @@ class GetAndUploadRaw(GetAndUploadData):
             f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
             f"WHERE {self.table['partition_field']} = '{date_exc}'"
         )
-        logging.info(f"***** Query: {query_exc}")
+        self.log.info(f"***** Query: {query_exc}")
 
         data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
         self._process_rows(data_exc, date_delta)
         del data_exc
 
-    def _process_full_data(self, conn) -> None:
+    def _process_full_data(self) -> None:
         """Logic for FULL type extractions where extractions are divided depending
             on the complexity of the table to be extracted: standard or row_number
         """
-        logging.info("****************** START EXTRACT: FULL ******************")
+        self.log.info("****************** START EXTRACT: FULL ******************")
         date_exc = get_date_now(self.format_date) if self.table["is_hash"] is False else get_date_t_1(self.format_date)
-        real_count_rows = self._get_total_rows(conn)
+
 
         if self.table["complexity"] == "standard":
-            logging.info(
+            self.log.info(
                 "****************** Extract Complexity: Standard ******************"
             )
             query_exc = f" SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']}"
-            logging.info(f"***** Query: {query_exc}")
+            self.log.info(f"***** Query: {query_exc}")
             data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data_exc, date_exc)
             del data_exc
         else:
-            logging.info(
+
+            self.log.info(
                 "****************** Extract Complexity: Row Number ******************"
             )
+            real_count_rows = self._get_total_rows()
             self._proces_row_number_data(date_exc, real_count_rows, conn)
-        del real_count_rows
+            del real_count_rows
 
     def _proces_row_number_data(self, date_exc: Any, real_count_rows: pd.DataFrame, conn) -> None:
         """Logic for the extraction of type ROW NUMBER where the SQLServer ROW_NUMBER function
@@ -228,7 +219,7 @@ class GetAndUploadRaw(GetAndUploadData):
         offset = self.chunksize
         index_iterator = 0
         while row_numbers < real_count_rows.iat[0, 0]:
-            logging.info(
+            self.log.info(
                 f"****************** Query data from row number {row_numbers} to {offset} ******************"
             )
 
@@ -237,7 +228,7 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"OVER ( ORDER BY {self.table['partition_field']} ) row_num FROM {self.schema}.{self.table['name_query']}) "
                 f"SELECT * FROM extraccion_table WHERE row_num > {row_numbers} and row_num <= {offset}"
             )
-            logging.info(f"***** Query: {query_exc}")
+            self.log.info(f"***** Query: {query_exc}")
 
             data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data=data_exc, date_exc=date_exc, index_iterator=index_iterator)
@@ -284,13 +275,13 @@ class GetAndUploadRaw(GetAndUploadData):
                 row_convert = self.data_transformation.cast_dataframe(row, self.table['name'], "raw")
                 interator = interator + 1
                 count_rows += len(row_convert)
-                logging.info(f"********** Iteration: {interator}")
-                logging.info(f"********** Converted rows: {count_rows}")
+                self.log.info(f"********** Iteration: {interator}")
+                self.log.info(f"********** Converted rows: {count_rows}")
 
                 doc_parquet = f"{self.table['name']}_{interator}.parquet"
                 key_parquet = self._get_partition_key(date_exc, self.table["source_name"],
                                                       self.table["name"], self.bucket_scope, doc_parquet)
-                logging.info(
+                self.log.info(
                     "****************** Loading Parquet to S3 ******************"
                 )
 
@@ -339,7 +330,7 @@ class GetAndUploadRaw(GetAndUploadData):
         bytes_data: `bytes`
             Data to be stored in bytes.
         """
-        logging.info(f"Loading Parquet in -> {self.bucket_name}:{key}")
+        self.log.info(f"Loading Parquet in -> {self.bucket_name}:{key}")
         value_as_a_stream = io.BytesIO(bytes_data)
         self.s3_raw.load_file_obj(file_obj=value_as_a_stream,
                                   key=key,
@@ -347,9 +338,9 @@ class GetAndUploadRaw(GetAndUploadData):
                                   replace=True,
                                   encrypt=True)
 
-        logging.info("****************** ENDING LOADING ******************")
+        self.log.info("****************** ENDING LOADING ******************")
 
-    def _get_total_rows(self, conn, date_exc: Any = None) -> pd.DataFrame:
+    def _get_total_rows(self, date_exc: Any = None):
         """Performs a query to the data source to find out how many records
             exist in total for a given date or, if not given, in general.
 
@@ -383,7 +374,7 @@ class ExtractionTypeHandler:
             i = 0
             for metadata in self.metadata_governance:
                 if table["name"] == os.path.splitext(os.path.basename(metadata["metadata_path"]))[0]:
-                    logging.info(f"******* GETTING TYPE EXTRACTION METADATA FROM TABLE {table['name']} ********")
+                    self.log.info(f"******* GETTING TYPE EXTRACTION METADATA FROM TABLE {table['name']} ********")
                     if table["extraction_type"] == "perday":
                         metadata["date"] = get_date_now(FORMAT_MASTER) if table["delta_type"] == "t1" else get_date_t_1(
                             FORMAT_MASTER)
@@ -399,10 +390,10 @@ class ExtractionTypeHandler:
                             metadata["table_core"] = table
                             metadata_others.append(metadata)
                         else:
-                            logging.info(f"**** NO DATES TO PROCESS FOR {table['name']} **********")
+                            self.log.info(f"**** NO DATES TO PROCESS FOR {table['name']} **********")
                             self.metadata_governance.pop(i)
                             break
-                    logging.info("******* ENDING TYPE EXTRACTION METADATA *********")
+                    self.log.info("******* ENDING TYPE EXTRACTION METADATA *********")
                     self.metadata_governance.pop(i)
                     break
                 i = i + 1
@@ -426,7 +417,7 @@ class ExtractionTypeHandler:
 
                 query += f" WHERE ( {table['partition_field']} BETWEEN '{start_date}' AND '{end_date}' )" \
                          f" ORDER BY {table['partition_field']} DESC"
-            logging.info(f"query: {query}")
+            self.log.info(f"query: {query}")
             list_date = pd.read_sql_query(query, conn)
             for date in list_date.iloc:
                 date_exc = date[0]
