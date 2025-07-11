@@ -1,9 +1,11 @@
+import uuid
 from typing import Dict, Any
 
+from common.process_data.data_process import GetAndUploadData
 from common.tools.init_job import InitGlueJob
 from awsglue.transforms import ApplyMapping
 
-class GetAndUploadRaw:
+class GetAndUploadRaw(GetAndUploadData):
     """
     Extraction and upload to MinIO raw based on the extraction type.
 
@@ -23,13 +25,9 @@ class GetAndUploadRaw:
         Minio raw client.
     """
 
-    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], connection: Dict[str, str],
-                 bucket: Dict[str, Any], chunksize: int, **kwargs) -> None:
+    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], connection: Dict[str, str], bucket: Dict[str, Any], chunksize: int) -> None:
 
-        self.glue_job = glue_job
-        self.log = self.glue_job.glue_context.get_logger()
-
-
+        super().__init__(glue_job)
         self.bucket_scope = bucket['scope']
         self.table = table
         self.connection = connection
