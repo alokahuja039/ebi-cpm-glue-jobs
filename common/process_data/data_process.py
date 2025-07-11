@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Dict
+from typing import Dict, Optional
 import boto3
 from awsglue.transforms import ApplyMapping
 
@@ -10,7 +10,7 @@ from common.tools.init_job import InitGlueJob
 
 
 class GetAndUploadData:
-    def __init__(self, glue_job: InitGlueJob, bucket_data: Dict, from_source: Dict):
+    def __init__(self, glue_job: InitGlueJob, bucket_data: Optional[Dict]=None, from_source: Optional[Dict]=None):
         self.bucket_data = bucket_data
         self.from_source = from_source
         self.glue_job = glue_job
