@@ -28,7 +28,7 @@ class GetAndUploadRaw(GetAndUploadData):
         Minio raw client.
     """
 
-    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], chunksize: int) -> None:
+    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], schema_structure: Dict[str,dict]) -> None:
 
         super().__init__(glue_job)
         self.bucket_scope = bucket['scope']
@@ -37,8 +37,8 @@ class GetAndUploadRaw(GetAndUploadData):
             self.table['name_query'] = table['name']
             self.table['name'] = table['name'].replace(' ', '_').replace('"', '')
         self.bucket = bucket
-        self.chunksize = chunksize
         self.schema = conn_data.get("schema") if conn_data.get("schema") else table['schema']
+        self.schema_structure = schema_structure
         self.database = conn_data["database"]
         self.format_date = "%Y-%m-%d"
         self.bucket_name = bucket['name']
@@ -254,19 +254,17 @@ class GetAndUploadRaw(GetAndUploadData):
         """
         return original_date
 
-    def _process_rows(self, data: DynamicFrame, date_exc: Any, index_iterator: int = 0) -> None:
+    def _process_rows(self, data: DynamicFrame, date_exc: Any) -> None:
 
         schema_map = self.create_schema_map(self.schema)
         row_convert = self.mapping_process(data, schema_map)
-        key_parquet,key_del, data = self._get_partition_key(data, date_exc, self.table["source_name"],
+        key_parquet,key_del, row_convert = self._get_partition_key(row_convert, date_exc, self.table["source_name"],
                                                       self.table["name"], self.bucket_scope, self.bucket_name)
         self.log.info(
             "****************** Loading Parquet to S3 ******************"
         )
         self.delete_info_s3(self.bucket_name, key_del)
-        self._put_s3_bucket(key_parquet,
-                            row_convert.to_parquet(index=False, use_deprecated_int96_timestamps=True))
-        del row_convert, row
+        self.upload_data(row_convert, key_parquet, self.schema_structure['schema']['partition'])
 
     def _get_partition_key(self, data:DynamicFrame, date_exc: Any, business: str, table: str, bucket_scope: str, bucket_name: str) -> Tuple[str, str, DynamicFrame]:
         """Create the partition keys for MinIO for both the loading and validation paths.
