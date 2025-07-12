@@ -80,9 +80,12 @@ class GetAndUploadData:
 
         return amazon_node
 
-    def create_schema_map(self):
+    def create_schema_map(self, schema: Dict[str, str] = None):
         mapping = []
-        campos = self.glue_job.args['schema']['campos']
+        if schema is None:
+            campos = self.glue_job.args['schema']['campos']
+        else:
+            campos = schema['campos']
         for campo in campos:
             mapping.append((
                 campo['fieldName'].lower(),
@@ -102,13 +105,16 @@ class GetAndUploadData:
                                   mappings=mapping,
                                   transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
 
-    def upload_data(self, frame):
+    def upload_data(self, frame,path:str=None, partition_key:Dict[str,str]=None):
+        if path is None:
+            path = f"s3://{self.bucket_data['bucket_name']}/{self.bucket_data['client_id']}/{self.bucket_data['database']}/{self.from_source['table_name']}"
+        if partition_key is None:
+            partition_key = self.glue_job.args['schema']['partition']
         self.glue_job.glue_context.write_dynamic_frame.from_options(frame=frame,
                                                                     connection_type="s3", format="glueparquet",
                                                                     connection_options={
-                                                                        "path": f"s3://{self.bucket_data['bucket_name']}/{self.bucket_data['client_id']}/{self.bucket_data['database']}/{self.from_source['table_name']}",
-                                                                        "partitionKeys": self.glue_job.args['schema'][
-                                                                            'partition']},
+                                                                        "path": path,
+                                                                        "partitionKeys":partition_key },
                                                                     format_options={"compression": "snappy"},
                                                            transformation_ctx=f"AmazonS3_node{uuid.uuid4()}")
 

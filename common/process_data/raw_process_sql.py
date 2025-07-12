@@ -1,11 +1,12 @@
 import uuid
-from typing import Dict, Any
+from typing import Dict, Any, Tuple
 
 from common.connect.database_connect import SqlServer
 from common.format.dateutil import get_date_now, get_date_t_1
 from common.process_data.data_process import GetAndUploadData
 from common.tools.init_job import InitGlueJob
 from awsglue.transforms import ApplyMapping
+from awsglue.dynamicframe import DynamicFrame
 
 class GetAndUploadRaw(GetAndUploadData):
     """
@@ -192,7 +193,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             query_exc = f" SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']}"
             self.log.info(f"***** Query: {query_exc}")
-            data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            data_exc = self.conn._get_dataframe(query_exc)
             self._process_rows(data_exc, date_exc)
             del data_exc
         else:
@@ -253,47 +254,21 @@ class GetAndUploadRaw(GetAndUploadData):
         """
         return original_date
 
-    def _process_rows(self, data: pd.DataFrame, date_exc: Any, index_iterator: int = 0) -> None:
-        """The dataframe obtained is iterated by row, each row is converted to string and the store in a
-            parquet file, then the control number file is create with the parquet file information and
-            subsequently these files are uploaded to MinIO.
+    def _process_rows(self, data: DynamicFrame, date_exc: Any, index_iterator: int = 0) -> None:
 
-        Parameters
-        ----------
-        data : `pd.DataFrame`
-            Dateframe to cast to string and load to MinIO.
-        date_exc: `Any`
-            Extraction date.
-        index_iterator: `int`, optional
-            Flag that indicate the iterations to make.
-        """
-        interator = index_iterator
-        count_rows = 0
+        schema_map = self.create_schema_map(self.schema)
+        row_convert = self.mapping_process(data, schema_map)
+        key_parquet,key_del, data = self._get_partition_key(data, date_exc, self.table["source_name"],
+                                                      self.table["name"], self.bucket_scope, self.bucket_name)
+        self.log.info(
+            "****************** Loading Parquet to S3 ******************"
+        )
+        self.delete_info_s3(self.bucket_name, key_del)
+        self._put_s3_bucket(key_parquet,
+                            row_convert.to_parquet(index=False, use_deprecated_int96_timestamps=True))
+        del row_convert, row
 
-        for row in data:
-            if len(row.index) != 0:
-                row_convert = self.data_transformation.cast_dataframe(row, self.table['name'], "raw")
-                interator = interator + 1
-                count_rows += len(row_convert)
-                self.log.info(f"********** Iteration: {interator}")
-                self.log.info(f"********** Converted rows: {count_rows}")
-
-                doc_parquet = f"{self.table['name']}_{interator}.parquet"
-                key_parquet = self._get_partition_key(date_exc, self.table["source_name"],
-                                                      self.table["name"], self.bucket_scope, doc_parquet)
-                self.log.info(
-                    "****************** Loading Parquet to S3 ******************"
-                )
-
-                self._put_s3_bucket(key_parquet,
-                                    row_convert.to_parquet(index=False, use_deprecated_int96_timestamps=True))
-                del row_convert, row
-            else:
-                raise AirflowFailException(f"No records where found for date: {date_exc}")
-        del data
-
-    @staticmethod
-    def _get_partition_key(date_exc: Any, business: str, table: str, bucket_scope: str, file: str) -> str:
+    def _get_partition_key(self, data:DynamicFrame, date_exc: Any, business: str, table: str, bucket_scope: str, bucket_name: str) -> Tuple[str, str, DynamicFrame]:
         """Create the partition keys for MinIO for both the loading and validation paths.
 
         Parameters
@@ -306,18 +281,27 @@ class GetAndUploadRaw(GetAndUploadData):
             Table name.
         bucket_scope: `str`
             Bucket key root.
-        file: `str`
-            File name to load.
 
         Returns
         -------
-        key: `str`
+        key: `Tuple[str, DynamicFrame]`
             Key name to load.
         """
         date_exc = str(date_exc).split("-")
+        sql_query = f'''
+                    select *,
+                    	'{date_exc[0]}' as year,
+                    	'{date_exc[1]}' as month,
+                    	'{date_exc[2]}' as day
+                    	from table_origen
+                    '''
+        table_with_partitions = self.spark_data_t.sparkSqlQuery(query=sql_query,
+                                                                mapping={"table_origen": data},
+                                                                transformation_ctx=f"{uuid.uuid4()}")
+        key = f"s3://{bucket_name}/{bucket_scope}{business}/{table}"
         partitions = f"year={date_exc[0]}/month={date_exc[1]}/day={date_exc[2]}"
-        key = f"{bucket_scope}{business}/{table}/{partitions}/{file}"
-        return key
+        key_del = f"{bucket_scope}{business}/{table}/{partitions}/"
+        return key, key_del, table_with_partitions
 
     def _put_s3_bucket(self, key: str, bytes_data: bytes) -> None:
         """Performs the upload of parquet data files to s3 bucket.
@@ -358,7 +342,7 @@ class GetAndUploadRaw(GetAndUploadData):
         if self.table["extraction_type"] != "full":
             query_count += f" WHERE {self.table['partition_field']} = '{date_exc}'"
 
-        return conn._get_dataframe(query_count)
+        return self.conn._get_dataframe(query_count)
 
 
 class ExtractionTypeHandler:

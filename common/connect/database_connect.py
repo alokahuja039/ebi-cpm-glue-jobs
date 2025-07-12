@@ -5,7 +5,7 @@ import pandas as pd
 from typing import List, Dict
 
 from common.tools.init_job import InitGlueJob
-
+from awsglue.dynamicframe import DynamicFrame
 
 class SqlServer():
     """
@@ -101,7 +101,7 @@ class SqlServer():
             self.__conn)
         return bool(df.iat[0, 0])
 
-    def _get_dataframe(self, query: str, **kwargs) -> pd.DataFrame:
+    def _get_dataframe(self, query: str) -> DynamicFrame:
         """
         Read SQL query into a DataFrame.
 
@@ -120,9 +120,8 @@ class SqlServer():
             connection_type="sqlserver",
             connection_options={
                 "useConnectionProperties": "true",
-                "connectionName": "Conn",  # Pre-configured connection within AWS Glue
-                # Specify your custom SQL query here:
-                "query": "SELECT * FROM [Production Order] WHERE ORDER_DATE > '2023-01-01'"
+                "connectionName": self.config['connection_name'],
+                "query": query
             },
             transformation_ctx="MicrosoftSQLServer_node"
         )
