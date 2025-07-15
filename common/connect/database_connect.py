@@ -23,7 +23,7 @@ class SqlServer():
         self.driver_name = self.config["class_for_name"]
         self.__host = self.config["host"]
         self.__port = self.config["port"]
-        self.encryptor= Encryption()
+        self.encryptor= None
         self.__user = self.encryptor.decrypt_data(config["user"])
         self.__password = self.encryptor.decrypt_data(config["password"])
         self.__url = self._get_url()
