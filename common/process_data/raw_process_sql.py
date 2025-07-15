@@ -1,8 +1,11 @@
+import io
 import uuid
 from typing import Dict, Any, Tuple
 
+import pandas as pd
+
 from common.connect.database_connect import SqlServer
-from common.format.dateutil import get_date_now, get_date_t_1
+from common.format.dateutil import get_date_now, get_date_t_1, today_less_n
 from common.process_data.data_process import GetAndUploadData
 from common.tools.init_job import InitGlueJob
 from awsglue.transforms import ApplyMapping
@@ -82,7 +85,7 @@ class GetAndUploadRaw(GetAndUploadData):
             f"{self.table['name_query']} ORDER BY {self.table['partition_field']} DESC"
         )
 
-        list_date = conn._get_dataframe(query)
+        list_date = self.conn._get_dataframe(query)
         for d in list_date.iloc:
             date_exc = d[0]
             query_exc = (
@@ -91,7 +94,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             self.log.info(f"***** Query: {query_exc}")
 
-            data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
@@ -99,7 +102,7 @@ class GetAndUploadRaw(GetAndUploadData):
     def process_d_n_data(self) -> None:
         self.table["start_date"] = today_less_n(self.table['n_days'] + 1, self.format_date)
         self.table["end_date"] = get_date_t_1(self.format_date)
-        self._process_range_date_data(conn)
+        self._process_range_date_data()
 
     def _process_range_date_data(self) -> None:
         """Logic for RANGE DATE type extraction where an extraction is performed given
@@ -115,7 +118,7 @@ class GetAndUploadRaw(GetAndUploadData):
             f"ORDER BY {self.table['partition_field']} DESC"
         )
 
-        list_date = conn._get_dataframe(query)
+        list_date = self.conn._get_dataframe(query)
         for d in list_date.iloc:
             date_exc = d[0]
             self.log.info(
@@ -129,7 +132,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             self.log.info(f"***** Query: {query_exc}")
 
-            data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
@@ -150,7 +153,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             self.log.info(f"***** Query: {query_exc}")
 
-            data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
             self._process_rows(data_exc, date_exc)
             del data_exc
 
@@ -167,7 +170,7 @@ class GetAndUploadRaw(GetAndUploadData):
         elif self.table["delta_type"] == "t-1":
             date_delta = get_date_t_1(self.format_date)
         else:
-            raise AirflowException(f'Unknown delta_type value: {self.table["delta_type"]}')
+            raise ValueError(f'Unknown delta_type value: {self.table["delta_type"]}')
         date_exc = self._convert_dates(date_delta)
         query_exc = (
             f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
@@ -175,7 +178,7 @@ class GetAndUploadRaw(GetAndUploadData):
         )
         self.log.info(f"***** Query: {query_exc}")
 
-        data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
+        data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
         self._process_rows(data_exc, date_delta)
         del data_exc
 
@@ -202,7 +205,7 @@ class GetAndUploadRaw(GetAndUploadData):
                 "****************** Extract Complexity: Row Number ******************"
             )
             real_count_rows = self._get_total_rows()
-            self._proces_row_number_data(date_exc, real_count_rows, conn)
+            self._proces_row_number_data(date_exc, real_count_rows, self.conn)
             del real_count_rows
 
     def _proces_row_number_data(self, date_exc: Any, real_count_rows: pd.DataFrame, conn) -> None:
@@ -343,68 +346,3 @@ class GetAndUploadRaw(GetAndUploadData):
         return self.conn._get_dataframe(query_count)
 
 
-class ExtractionTypeHandler:
-    def __init__(self, metadata_governance: List, tables: List, connection) -> None:
-        self.metadata_governance = metadata_governance
-        self.tables = tables
-        self.connection = connection
-
-    def _get_extraction_type_metadata(self) -> Dict[str, List]:
-        metadata_daily = []
-        metadata_others = []
-        for table in self.tables:
-            i = 0
-            for metadata in self.metadata_governance:
-                if table["name"] == os.path.splitext(os.path.basename(metadata["metadata_path"]))[0]:
-                    self.log.info(f"******* GETTING TYPE EXTRACTION METADATA FROM TABLE {table['name']} ********")
-                    if table["extraction_type"] == "perday":
-                        metadata["date"] = get_date_now(FORMAT_MASTER) if table["delta_type"] == "t1" else get_date_t_1(
-                            FORMAT_MASTER)
-                        metadata["table_core"] = table
-                        metadata_daily.append(metadata)
-                    elif table["extraction_type"] == "full":
-                        metadata["date"] = get_date_now(FORMAT_MASTER)
-                        metadata["table_core"] = table
-                        metadata_daily.append(metadata)
-                    else:
-                        metadata["date"] = self._get_dates_mastering(table)
-                        if len(metadata["date"]) > 0:
-                            metadata["table_core"] = table
-                            metadata_others.append(metadata)
-                        else:
-                            self.log.info(f"**** NO DATES TO PROCESS FOR {table['name']} **********")
-                            self.metadata_governance.pop(i)
-                            break
-                    self.log.info("******* ENDING TYPE EXTRACTION METADATA *********")
-                    self.metadata_governance.pop(i)
-                    break
-                i = i + 1
-
-        return {"metadata_daily": metadata_daily, "metadata_others": metadata_others}
-
-    def _get_dates_mastering(self, table: Dict) -> List:
-        mastering_dates = []
-        conn = SqlServer(self.connection)
-        if table["extraction_type"] == "series_date":
-            for date_exc in table["list_dates"]:
-                date = datetime.strptime(date_exc, FORMAT_RAW).strftime(FORMAT_MASTER)
-                mastering_dates.append(date)
-        else:
-            query = f"SELECT distinct {table['partition_field']} FROM {self.connection['schema']}.{table['name']}"
-            if table["extraction_type"] == "bulk":
-                query += f" ORDER BY {table['partition_field']} DESC"
-            else:
-                start_date = table["start_date"]
-                end_date = table["end_date"]
-
-                query += f" WHERE ( {table['partition_field']} BETWEEN '{start_date}' AND '{end_date}' )" \
-                         f" ORDER BY {table['partition_field']} DESC"
-            self.log.info(f"query: {query}")
-            list_date = pd.read_sql_query(query, conn)
-            for date in list_date.iloc:
-                date_exc = date[0]
-                date = datetime.strptime(date_exc, FORMAT_RAW).strftime(FORMAT_MASTER)
-                mastering_dates.append(date)
-            del list_date
-        mastering_dates = [*set(mastering_dates)]
-        return mastering_dates
