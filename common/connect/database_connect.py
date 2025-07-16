@@ -97,7 +97,7 @@ class SqlServer():
             self.__conn)
         return bool(df.iat[0, 0])
 
-    def _get_dataframe(self, query: str) -> DynamicFrame:
+    def _get_dataframe(self, query: str, table_name:str) -> DynamicFrame:
         """
         Read SQL query into a DataFrame.
 
@@ -113,12 +113,14 @@ class SqlServer():
         """
         logging.info(f"***SQL Server: Executing Query {query} ************")
         logging.info(f"*** Connection name {self.config['connection_name']} ************")
+        logging.info(f"*** Table name {table_name} ************")
         return self.glue_job.glue_context.create_dynamic_frame.from_options(
-            connection_type="jdbc",
+            connection_type="sqlserver",
             connection_options={
                 "useConnectionProperties": "true",
                 "connectionName": self.config['connection_name'],
-                "query": query
+                "dbtable": table_name,
+                "sampleQuery": query
             },
             transformation_ctx="MicrosoftSQLServer_node"
         )
