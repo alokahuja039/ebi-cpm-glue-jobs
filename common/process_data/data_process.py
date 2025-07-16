@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
-from typing import Dict, Optional
+from typing import Dict, Optional, List
 import boto3
 from awsglue.transforms import ApplyMapping
+from pyarrow import Array
 
 from common.tools.data_spark import SparkDataTransformation
 from common.tools.init_job import InitGlueJob
@@ -105,7 +106,7 @@ class GetAndUploadData:
                                   mappings=mapping,
                                   transformation_ctx=f"ChangeSchema_node{uuid.uuid4()}")
 
-    def upload_data(self, frame,path:str=None, partition_key:Dict[str,str]=None):
+    def upload_data(self, frame,path:str=None, partition_key:List=None):
         if path is None:
             path = f"s3://{self.bucket_data['bucket_name']}/{self.bucket_data['client_id']}/{self.bucket_data['database']}/{self.from_source['table_name']}"
         if partition_key is None:

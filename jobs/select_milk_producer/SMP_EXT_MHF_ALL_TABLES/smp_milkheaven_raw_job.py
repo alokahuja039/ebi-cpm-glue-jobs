@@ -1,64 +1,197 @@
 import sys
-import json
 from datetime import datetime
-
 from awsglue.utils import getResolvedOptions
-
-from common.mastering.mastering_process import GetAndUploadMaster
-from common.tools.init_job import InitGlueJob
+import json
 from common.process_data.data_process import GetAndUploadData
+from common.process_data.raw_process_sql import GetAndUploadRaw
+from common.tools.init_job import InitGlueJob
+import logging
+from common.tools.data_spark import SparkDataTransformation
 
 args = getResolvedOptions(sys.argv, ['JOB_NAME', 'configuration'])
-
+logger2 = logging.getLogger()
+logger2.setLevel(logging.INFO)
+logger2.info("Logger pruebas de")
 job_name = args['JOB_NAME']
-args = json.loads(args['configuration'])
+# args = json.loads(args['configuration'])
+args = {
+    'schema': {
+        "nombreTabla": "Production Time",
+        "campos": [
+            {
+                "fieldName": "DW_Id",
+                "fieldType": "INTEGER"
+            },
+            {
+                "fieldName": "Company",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "Event Start",
+                "fieldType": "TIMESTAMP"
+            },
+            {
+                "fieldName": "Event End",
+                "fieldType": "TIMESTAMP"
+            },
+            {
+                "fieldName": "Notes",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "Started By",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "Stopped By",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "WO Number",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "ProductionLineID",
+                "fieldType": "INTEGER"
+            },
+            {
+                "fieldName": "Production Line",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "Production Date",
+                "fieldType": "TIMESTAMP"
+            },
+            {
+                "fieldName": "Shift",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "Run Time Minutes",
+                "fieldType": "DOUBLE"
+            },
+            {
+                "fieldName": "Labor Minutes",
+                "fieldType": "DOUBLE"
+            },
+            {
+                "fieldName": "Event Description",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "Line Event",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "Item No",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "ProductionLineDWID",
+                "fieldType": "INTEGER"
+            },
+            {
+                "fieldName": "ItemID",
+                "fieldType": "INTEGER"
+            },
+            {
+                "fieldName": "ProductionOrderID",
+                "fieldType": "INTEGER"
+            },
+            {
+                "fieldName": "DW_Batch",
+                "fieldType": "INTEGER"
+            },
+            {
+                "fieldName": "DW_SourceCode",
+                "fieldType": "STRING"
+            },
+            {
+                "fieldName": "DW_TimeStamp",
+                "fieldType": "TIMESTAMP"
+            }
+        ],
+        "particion": [
+            {
+                "fieldName": "year",
+                "dataTypeAthena": "STRING"
+            },
+            {
+                "fieldName": "month",
+                "dataTypeAthena": "STRING"
+            },
+            {
+                "fieldName": "day",
+                "dataTypeAthena": "STRING"
+            }
+        ],
+        "particion_master": [
+            {
+                "fieldName": "year",
+                "dataTypeAthena": "STRING"
+            },
+            {
+                "fieldName": "month",
+                "dataTypeAthena": "STRING"
+            },
+            {
+                "fieldName": "day",
+                "dataTypeAthena": "STRING"
+            }
+        ],
+        "version": "1",
+        "fechaCreacion": "12/08/2024"
+    },
+    'table': {
+                    "schema": "dbo",
+                    "name": "\"Production Time\"",
+                    "source_name": "DW-DATA",
+                    "columns_to_extract": "*",
+                    "extraction_type": "full",
+                    "complexity": "standard",
+                    "is_hash": False,
+            "query":""
+                },
+    'connection': {
+        "user": "bsLzpawILr76eXA/nacz2e5AeNZX1H25/NXxfDHI6VX3MMFuO4nywYtGqIIoWwCRXceA2wdovOsNvkb14BpYK/D5LWwwJ77Iwy0IBj5SQOoCfDpwJcn8Nx0eJ7qcD4wpzSuRPtHAbijFtqXju1Y3ED2Eyei52sXHCepSPOC8pABIKKW5L57LZgagycv+LRo73zSqkegks5LBpxoGRf7oKqnsZrk9oC3xQ5WSxB8nkrAyFUeSjyXHE+NVh6F/8oAkucLB2ZcBttcfQuey/3ZFZCnWtxkx8GciFvwHB+p0azlfltBzc6MgtnpuNYXcNkqWNLptsg+ZS2D7scZV+c7icw==",
+        "database": "DW-DATA",
+        "connection_type": "JDBC",
+        "host": "10.70.0.12",
+        "port": "1433",
+        "use_lobs": "false",
+        "connection_name": "SMP_DWH_MHF_SCS",
+        "password": "NjU09f2+qSu0ktptDi+lP9rcQnvxGX35lsGcMPDmvkS80daErIj0EgZpxOol0aVxEGl5H/jo6kNBXxrJRh6inC53H/QIzSHebkg136UsXl/faQeLk7fvdjNz8CuarmAooO33jbQ+kJJfX54QnC2U272jr0zDfuJ4D637lUc9AB+Mln2QuiqpTlKrmhrnaQloEvqa4xzdGhD09UnMh5v/YxIp1BBshNQXvCts5U/8UgQouHaB9z1hlRkUt7REiRtdlI0GgHz7NL57nM3THcdhvNUdlALq7mWQfnCQFSaq7Yj+kpEKwTe03o80rGFn7C2BAFL2QHZoPdCXkkHJRbMKpQ==",
+        "class_for_name": "com.microsoft.sqlserver.jdbc.SQLServerDriver"
+    },
+    'bucket': {
+            "conn_id": "s3_services",
+            "name": "ebi-pro-raw-data",
+            "scope": "smp/data/",
+            "client_id": "smp/data",
+            "database": "DW_DATA",
+            "metadata_path": "dags/select_milk_producer/SMP_EXT_MHF_ALL_TABLES/metadata/raw/"
+        },
+    'chunksize': 10000
+}
 args['JOB_NAME'] = job_name
-glue_job = InitGlueJob(args['JOB_NAME'], args, corrected=True)
-spark = glue_job.spark_session
+glue_job = InitGlueJob(args['JOB_NAME'], args)
+glue_context = glue_job.glue_context
 logger = glue_job.glue_context.get_logger()
 
-data = args['data']
-logger.info(str(data))
-
-tdy_date = datetime.today()
-tdy_year = tdy_date.year
-tdy_month = str(tdy_date.month).zfill(2)
-tdy_day = str(tdy_date.day).zfill(2)
-
-for args in data:
-    args = json.loads(args)
-    logger.info(str(args))
-    args['JOB_NAME'] = job_name
-    glue_job.args = args
-    athena = args['from_source']
-    master_bucket = args['master_bucket']
-    if athena['extraction_type'] == 'full':
-        today_select = "year='{year}' and month ='{month}' and day='{day}'"
-        where = today_select.format(
-            year=tdy_year, month=tdy_month,
-            day=tdy_day)
-        logger.info(f'Where: {today_select.format(year=tdy_year, month=tdy_month, day=tdy_day)}')
-        prefix_list = [f"{master_bucket['client_id']}/{master_bucket['database']}/{master_bucket['table_name']}"]
-    elif athena['extraction_type'] == 'range_date':
-        where =  f"cast(concat(year,'-',month,'-',day) as date) between cast('{athena['start_date']}' as date) and cast('{athena['end_date']}' as date)"
-        logger.info(f'Where: {where}')
-        prefix_path = f"{master_bucket['client_id']}/{master_bucket['database']}/{master_bucket['table_name']}/"
-        prefix_list = GetAndUploadMaster.generate_dates_partitions(start_date_str=athena['start_date'], end_date_str=athena['end_date'], prefix=prefix_path)
-        logger.info(f'Patitions genereted: {prefix_list}')
-    else:
-        raise Exception(f'Unknown extraction type: {athena["extraction_type"]}')
-    logger.info(f'Antes de Athena')
-    AthenaTable_node = glue_job.glue_context.create_dynamic_frame.from_catalog(database=athena['database'],
-                                                                               table_name=athena['table_name'],
-                                                                               push_down_predicate=where,
-                                                                               transformation_ctx=athena['table_name'])
-    logger.info('Data extracted successfully')
-    if AthenaTable_node.count() > 0:
-        logger.info(f"Todays data for {athena['table_name']} is not empty")
-        master_controller = GetAndUploadMaster(glue_job, master_bucket, athena)
-        mapping = master_controller.create_schema_map()
-        ChangeSchema_node = master_controller.mapping_process(AthenaTable_node, mapping)
-        for prefix in prefix_list:
-            GetAndUploadData.delete_info_s3(master_bucket['bucket_name'], prefix)
-        AmazonS3_node = master_controller.upload_data(ChangeSchema_node)
+table = args['table']
+connection = args['connection']
+bucket = args['bucket']
+schema = args['schema']
+zipcode_dynamicframe=glue_job.glue_context.create_dynamic_frame.from_options(
+            connection_type="jdbc",
+            connection_options={
+                "useConnectionProperties": "true",
+                "connectionName": 'SMP_DWH_MHF_SCS',
+                "query": 'SELECT * FROM dbo."Production Time"'
+            },
+            transformation_ctx="MicrosoftSQLServer_node"
+        )
+zipcode_dynamicframe.toDF().show(10)
+data_controller = GetAndUploadRaw(glue_job=glue_job,table=table,conn_data=connection,bucket=bucket,schema_structure=schema)
+prcoess = data_controller._get_extraction_type()
 glue_job.job.commit()

@@ -267,7 +267,13 @@ class GetAndUploadRaw(GetAndUploadData):
             "****************** Loading Parquet to S3 ******************"
         )
         self.delete_info_s3(self.bucket_name, key_del)
-        self.upload_data(row_convert, key_parquet, self.schema_structure['schema']['partition'])
+        partitions_array = []
+        for partition in self.schema_structure['partition']:
+            partitions_array.append(partition['fieldName'])
+        self.log.info(
+            f"****************** Loading Parquet to S3 ****************** {key_parquet} partition {partitions_array}"
+        )
+        self.upload_data(row_convert, key_parquet, partitions_array)
 
     def _get_partition_key(self, data:DynamicFrame, date_exc: Any, business: str, table: str, bucket_scope: str, bucket_name: str) -> Tuple[str, str, DynamicFrame]:
         """Create the partition keys for MinIO for both the loading and validation paths.
