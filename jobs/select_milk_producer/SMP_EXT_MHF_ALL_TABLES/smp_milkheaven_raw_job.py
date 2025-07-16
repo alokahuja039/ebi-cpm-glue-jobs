@@ -111,7 +111,7 @@ args = {
                 "fieldType": "TIMESTAMP"
             }
         ],
-        "particion": [
+        "partition": [
             {
                 "fieldName": "year",
                 "dataTypeAthena": "STRING"
@@ -182,16 +182,6 @@ table = args['table']
 connection = args['connection']
 bucket = args['bucket']
 schema = args['schema']
-zipcode_dynamicframe=glue_job.glue_context.create_dynamic_frame.from_options(
-            connection_type="jdbc",
-            connection_options={
-                "useConnectionProperties": "true",
-                "connectionName": 'SMP_DWH_MHF_SCS',
-                "query": 'SELECT * FROM dbo."Production Time"'
-            },
-            transformation_ctx="MicrosoftSQLServer_node"
-        )
-zipcode_dynamicframe.toDF().show(10)
 data_controller = GetAndUploadRaw(glue_job=glue_job,table=table,conn_data=connection,bucket=bucket,schema_structure=schema)
 prcoess = data_controller._get_extraction_type()
 glue_job.job.commit()
