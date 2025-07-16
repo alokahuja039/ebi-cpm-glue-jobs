@@ -1,5 +1,4 @@
 import logging
-import jaydebeapi
 import glob
 import pandas as pd
 from typing import List, Dict
@@ -24,13 +23,10 @@ class SqlServer():
         self.__host = self.config["host"]
         self.__port = self.config["port"]
         self.encryptor= None
-        self.__user = self.encryptor.decrypt_data(config["user"])
-        self.__password = self.encryptor.decrypt_data(config["password"])
+        self.__user = None
+        self.__password = None
         self.__url = self._get_url()
-        self.__conn = jaydebeapi.connect(
-            self.driver_name, self.__url,
-            [self.__user, self.__password], self.drivers
-        )
+
     
     @classmethod
     def _get_drivers(cls) -> List:
@@ -116,8 +112,9 @@ class SqlServer():
            DataFrame corresponding to the result set of the query string.
         """
         logging.info(f"***SQL Server: Executing Query {query} ************")
+        logging.info(f"*** Connection name {self.config['connection_name']} ************")
         return self.glue_job.glue_context.create_dynamic_frame.from_options(
-            connection_type="sqlserver",
+            connection_type="jdbc",
             connection_options={
                 "useConnectionProperties": "true",
                 "connectionName": self.config['connection_name'],

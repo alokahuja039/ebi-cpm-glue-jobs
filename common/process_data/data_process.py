@@ -89,9 +89,9 @@ class GetAndUploadData:
         for campo in campos:
             mapping.append((
                 campo['fieldName'].lower(),
-                campo['fieldType'].lower(),
+                campo['dataTypePandas'].lower(),
                 campo['fieldRename'].lower() if campo.get('fieldRename') else campo['fieldName'].lower(),
-                campo['updatedType'].lower() if campo.get('updatedType') else campo['fieldType'].lower()
+                campo['updatedType'].lower() if campo.get('updatedType') else campo['dataTypePandas'].lower()
             ))
         return mapping
 

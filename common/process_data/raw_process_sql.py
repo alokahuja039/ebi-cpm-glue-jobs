@@ -31,7 +31,7 @@ class GetAndUploadRaw(GetAndUploadData):
         Minio raw client.
     """
 
-    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], schema_structure: Dict[str,dict]) -> None:
+    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], schema_structure: Dict[str,Any]) -> None:
 
         super().__init__(glue_job)
         self.bucket_scope = bucket['scope']
@@ -259,7 +259,7 @@ class GetAndUploadRaw(GetAndUploadData):
 
     def _process_rows(self, data: DynamicFrame, date_exc: Any) -> None:
 
-        schema_map = self.create_schema_map(self.schema)
+        schema_map = self.create_schema_map(self.schema_structure)
         row_convert = self.mapping_process(data, schema_map)
         key_parquet,key_del, row_convert = self._get_partition_key(row_convert, date_exc, self.table["source_name"],
                                                       self.table["name"], self.bucket_scope, self.bucket_name)
@@ -299,9 +299,9 @@ class GetAndUploadRaw(GetAndUploadData):
         table_with_partitions = self.spark_data_t.sparkSqlQuery(query=sql_query,
                                                                 mapping={"table_origen": data},
                                                                 transformation_ctx=f"{uuid.uuid4()}")
-        key = f"s3://{bucket_name}/{bucket_scope}{business}/{table}"
+        key = f"s3://{bucket_name}/{bucket_scope}{business}/{table}_test"
         partitions = f"year={date_exc[0]}/month={date_exc[1]}/day={date_exc[2]}"
-        key_del = f"{bucket_scope}{business}/{table}/{partitions}/"
+        key_del = f"{bucket_scope}{business}/{table}_test/{partitions}/"
         return key, key_del, table_with_partitions
 
     def _put_s3_bucket(self, key: str, bytes_data: bytes) -> None:
