@@ -196,7 +196,8 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             query_exc = f" SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']}"
             self.log.info(f"***** Query: {query_exc}")
-            data_exc = self.conn._get_dataframe(query_exc)
+
+            data_exc = self.conn._get_dataframe(query_exc,f"{self.schema}.{self.table['name_query']}")
             self._process_rows(data_exc, date_exc)
             del data_exc
         else:
@@ -258,9 +259,13 @@ class GetAndUploadRaw(GetAndUploadData):
         return original_date
 
     def _process_rows(self, data: DynamicFrame, date_exc: Any) -> None:
-
+        self.log.info(
+            "****************** Loading Parquet to S3 ANTES ******************"
+        )
+        data.toDF().show(10)
         schema_map = self.create_schema_map(self.schema_structure)
         row_convert = self.mapping_process(data, schema_map)
+        row_convert.toDF().show(10)
         key_parquet,key_del, row_convert = self._get_partition_key(row_convert, date_exc, self.table["source_name"],
                                                       self.table["name"], self.bucket_scope, self.bucket_name)
         self.log.info(
@@ -273,6 +278,7 @@ class GetAndUploadRaw(GetAndUploadData):
         self.log.info(
             f"****************** Loading Parquet to S3 ****************** {key_parquet} partition {partitions_array}"
         )
+        row_convert.toDF().show(10)
         self.upload_data(row_convert, key_parquet, partitions_array)
 
     def _get_partition_key(self, data:DynamicFrame, date_exc: Any, business: str, table: str, bucket_scope: str, bucket_name: str) -> Tuple[str, str, DynamicFrame]:
