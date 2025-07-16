@@ -4,7 +4,7 @@ from typing import Dict, Optional, List
 import boto3
 from awsglue.transforms import ApplyMapping
 from pyarrow import Array
-
+import logging
 from common.tools.data_spark import SparkDataTransformation
 from common.tools.init_job import InitGlueJob
 
@@ -15,7 +15,7 @@ class GetAndUploadData:
         self.bucket_data = bucket_data
         self.from_source = from_source
         self.glue_job = glue_job
-        self.log = self.glue_job.glue_context.get_logger()
+        self.log = logging
         self.spark_data_t = SparkDataTransformation(glue_job.glue_context)
 
     def execute_process(self):
