@@ -1,7 +1,7 @@
 import logging
 import glob
 import pandas as pd
-from typing import List, Dict
+from typing import List, Dict, Any
 
 from common.tools.init_job import InitGlueJob
 from awsglue.dynamicframe import DynamicFrame
@@ -18,14 +18,14 @@ class SqlServer():
     def __init__(self, glue_job: InitGlueJob, config: Dict[str, str]):
         self.glue_job = glue_job
         self.config = config
+        self.spark = self.glue_job.spark_session
         self.drivers = self._get_drivers()
         self.driver_name = self.config["class_for_name"]
-        self.__host = self.config["host"]
-        self.__port = self.config["port"]
+        self.__jdbc_conf = self.glue_job.glue_context.extract_jdbc_conf(connection_name=self.config['connection_name'])
+        self.__url = self.__jdbc_conf["fullUrl"]
+        self.__user = self.__jdbc_conf["user"]
+        self.__password = self.__jdbc_conf["password"]
         self.encryptor= None
-        self.__user = None
-        self.__password = None
-        self.__url = self._get_url()
 
     
     @classmethod
@@ -97,7 +97,7 @@ class SqlServer():
             self.__conn)
         return bool(df.iat[0, 0])
 
-    def _get_dataframe(self, query: str, table_name:str) -> DynamicFrame:
+    def _get_dataframe(self, query: str, table_name:str, extra_conf:Dict[str,Any]=None) -> DynamicFrame:
         """
         Read SQL query into a DataFrame.
 
@@ -114,15 +114,27 @@ class SqlServer():
         logging.info(f"***SQL Server: Executing Query {query} ************")
         logging.info(f"*** Connection name {self.config['connection_name']} ************")
         logging.info(f"*** Table name {table_name} ************")
-        return self.glue_job.glue_context.create_dynamic_frame.from_options(
-            connection_type="sqlserver",
-            connection_options={
-                "useConnectionProperties": "true",
-                "connectionName": self.config['connection_name'],
-                "dbtable": table_name,
-                "sampleQuery": query
-            },
-            transformation_ctx="MicrosoftSQLServer_node"
-        )
+
+        read_options = {
+            "user": self.__user,
+            "password": self.__password,
+            "url": self.__url,
+            "dbtable": f"({query}) as {table_name}",
+            **extra_conf
+        }
+
+        read_options_ = {
+            "partitionColumn": "id",  # columna particionada (entera y balanceada)
+            "lowerBound": "1",
+            "upperBound": "1000000",
+            "numPartitions": "10",  # puedes ajustarlo según el cluster
+        }
+
+        df =self.spark.read.format("jdbc").options(**read_options).load()
+
+        return DynamicFrame.fromDF(df, self.glue_job.glue_context, "dyf_result")
+
+
+
 
 
