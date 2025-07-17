@@ -93,7 +93,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             self.log.info(f"***** Query: {query_exc}")
             extra_conf = {"fetchsize":self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc,f"{self.schema}.{self.table['name_query']}", extra_conf=extra_conf)
+            data_exc = self.conn._get_dataframe(query_exc,f"{self.table['name_query']}", extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
@@ -131,7 +131,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             self.log.info(f"***** Query: {query_exc}")
             extra_conf = {"fetchsize": self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}",
+            data_exc = self.conn._get_dataframe(query_exc, f"{self.table['name_query']}",
                                                 extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
@@ -154,7 +154,7 @@ class GetAndUploadRaw(GetAndUploadData):
             self.log.info(f"***** Query: {query_exc}")
 
             extra_conf = {"fetchsize": self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}",
+            data_exc = self.conn._get_dataframe(query_exc, f"{self.table['name_query']}",
                                                 extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
@@ -181,7 +181,7 @@ class GetAndUploadRaw(GetAndUploadData):
         self.log.info(f"***** Query: {query_exc}")
 
         extra_conf = {"fetchsize": self.chunksize}
-        data_exc = self.conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}",
+        data_exc = self.conn._get_dataframe(query_exc, f"{self.table['name_query']}",
                                             extra_conf=extra_conf)
         self._process_rows(data_exc, date_delta)
         del data_exc
@@ -201,7 +201,7 @@ class GetAndUploadRaw(GetAndUploadData):
             query_exc = f" SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']}"
             self.log.info(f"***** Query: {query_exc}")
             extra_conf = {"fetchsize": self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc,f"{self.schema}.{self.table['name_query']}", extra_conf=extra_conf)
+            data_exc = self.conn._get_dataframe(query_exc,f"{self.table['name_query']}", extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
         else:
@@ -239,7 +239,7 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"SELECT * FROM extraccion_table WHERE row_num > {row_numbers} and row_num <= {offset}"
             )
             self.log.info(f"***** Query: {query_exc}")
-            data_exc = conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}", extra_conf={"fetchsize": self.chunksize})
+            data_exc = conn._get_dataframe(query_exc, f"{self.table['name_query']}", extra_conf={"fetchsize": self.chunksize})
             data_exc = data_exc.drop_fields('row_num')
             self._process_rows(data=data_exc, date_exc=date_exc, index_iterator=index_iterator)
             row_numbers = offset
@@ -334,7 +334,7 @@ class GetAndUploadRaw(GetAndUploadData):
         `DynamicFrame`
             DynamicFrame with the query result.
         """
-        table_name = f"{self.schema}.{self.table['name_query']}"
+        table_name = f"{self.table['name_query']}"
         query_count = f"SELECT COUNT(1) FROM {table_name}"
         if self.table["extraction_type"] != "full":
             query_count += f" WHERE {self.table['partition_field']} = '{date_exc}'"
