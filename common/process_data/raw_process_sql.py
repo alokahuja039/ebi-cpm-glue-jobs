@@ -1,4 +1,3 @@
-import io
 import uuid
 from typing import Dict, Any, Tuple
 
@@ -8,7 +7,6 @@ from common.connect.database_connect import SqlServer
 from common.format.dateutil import get_date_now, get_date_t_1, today_less_n
 from common.process_data.data_process import GetAndUploadData
 from common.tools.init_job import InitGlueJob
-from awsglue.transforms import ApplyMapping
 from awsglue.dynamicframe import DynamicFrame
 
 class GetAndUploadRaw(GetAndUploadData):
@@ -321,26 +319,6 @@ class GetAndUploadRaw(GetAndUploadData):
         key_del = f"{bucket_scope}{business}/{table}_test/{partitions}/"
         return key, key_del, table_with_partitions
 
-    def _put_s3_bucket(self, key: str, bytes_data: bytes) -> None:
-        """Performs the upload of parquet data files to s3 bucket.
-
-        Parameters
-        ----------
-        key: `str`
-            Bucket key which indicates in which path
-            of the bucket the files will be saved.
-        bytes_data: `bytes`
-            Data to be stored in bytes.
-        """
-        self.log.info(f"Loading Parquet in -> {self.bucket_name}:{key}")
-        value_as_a_stream = io.BytesIO(bytes_data)
-        self.s3_raw.load_file_obj(file_obj=value_as_a_stream,
-                                  key=key,
-                                  bucket_name=self.bucket_name,
-                                  replace=True,
-                                  encrypt=True)
-
-        self.log.info("****************** ENDING LOADING ******************")
 
     def _get_total_rows(self, date_exc: Any = None)-> DynamicFrame:
         """Performs a query to the data source to find out how many records
