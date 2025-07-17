@@ -31,7 +31,7 @@ class GetAndUploadRaw(GetAndUploadData):
         Minio raw client.
     """
 
-    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], schema_structure: Dict[str,Any]) -> None:
+    def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], schema_structure: Dict[str,Any], chunksize) -> None:
 
         super().__init__(glue_job)
         self.bucket_scope = bucket['scope']
@@ -45,6 +45,7 @@ class GetAndUploadRaw(GetAndUploadData):
         self.database = conn_data["database"]
         self.format_date = "%Y-%m-%d"
         self.bucket_name = bucket['name']
+        self.chunksize = chunksize
         self.conn = SqlServer(glue_job, conn_data )
 
 
@@ -82,19 +83,19 @@ class GetAndUploadRaw(GetAndUploadData):
 
         query = (
             f"SELECT distinct {self.table['partition_field']} FROM {self.schema}."
-            f"{self.table['name_query']} ORDER BY {self.table['partition_field']} DESC"
+            f"{self.table['name_query']}"
         )
-
-        list_date = self.conn._get_dataframe(query)
-        for d in list_date.iloc:
-            date_exc = d[0]
+        list_date = self.conn._get_dataframe(query,self.table['name_query'])
+        list_date = list_date.toDF().orderBy(self.table['partition_field'], descending=True).collect()
+        for d in list_date:
+            date_exc = d[self.table['partition_field']]
             query_exc = (
                 f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
                 f"WHERE {self.table['partition_field']} = '{date_exc}'"
             )
             self.log.info(f"***** Query: {query_exc}")
-
-            data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            extra_conf = {"fetchsize":self.chunksize}
+            data_exc = self.conn._get_dataframe(query_exc,f"{self.schema}.{self.table['name_query']}", extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
@@ -115,12 +116,12 @@ class GetAndUploadRaw(GetAndUploadData):
         query = (
             f"SELECT distinct {self.table['partition_field']} FROM {self.schema}.{self.table['name_query']} "
             f"WHERE ( {self.table['partition_field']} BETWEEN '{start_date}' AND '{end_date}' ) "
-            f"ORDER BY {self.table['partition_field']} DESC"
         )
 
-        list_date = self.conn._get_dataframe(query)
-        for d in list_date.iloc:
-            date_exc = d[0]
+        list_date = self.conn._get_dataframe(query, self.table['name_query'])
+        list_date = list_date.toDF().orderBy(self.table['partition_field'], descending=True).collect()
+        for d in list_date:
+            date_exc = d[self.table['partition_field']]
             self.log.info(
                 f"****************** Query data from date: {date_exc} ******************"
             )
@@ -131,8 +132,9 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"WHERE ({self.table['partition_field']} = '{date_converted}')"
             )
             self.log.info(f"***** Query: {query_exc}")
-
-            data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            extra_conf = {"fetchsize": self.chunksize}
+            data_exc = self.conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}",
+                                                extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
@@ -149,11 +151,13 @@ class GetAndUploadRaw(GetAndUploadData):
             date_converted = self._convert_dates(date_exc)
             query_exc = (
                 f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
-                f"WHERE {self.table['partition_field']} = '{date_converted}' ORDER BY {self.table['partition_field']} DESC"
+                f"WHERE {self.table['partition_field']} = '{date_converted}'"
             )
             self.log.info(f"***** Query: {query_exc}")
 
-            data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            extra_conf = {"fetchsize": self.chunksize}
+            data_exc = self.conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}",
+                                                extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
 
@@ -178,7 +182,9 @@ class GetAndUploadRaw(GetAndUploadData):
         )
         self.log.info(f"***** Query: {query_exc}")
 
-        data_exc = self.conn._get_dataframe(query_exc, chunksize=self.chunksize)
+        extra_conf = {"fetchsize": self.chunksize}
+        data_exc = self.conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}",
+                                            extra_conf=extra_conf)
         self._process_rows(data_exc, date_delta)
         del data_exc
 
@@ -196,8 +202,8 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             query_exc = f" SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']}"
             self.log.info(f"***** Query: {query_exc}")
-
-            data_exc = self.conn._get_dataframe(query_exc,f"{self.schema}.{self.table['name_query']}")
+            extra_conf = {"fetchsize": self.chunksize}
+            data_exc = self.conn._get_dataframe(query_exc,f"{self.schema}.{self.table['name_query']}", extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
         else:
@@ -209,7 +215,7 @@ class GetAndUploadRaw(GetAndUploadData):
             self._proces_row_number_data(date_exc, real_count_rows, self.conn)
             del real_count_rows
 
-    def _proces_row_number_data(self, date_exc: Any, real_count_rows: pd.DataFrame, conn) -> None:
+    def _proces_row_number_data(self, date_exc: Any, real_count_rows: DynamicFrame, conn) -> None:
         """Logic for the extraction of type ROW NUMBER where the SQLServer ROW_NUMBER function
             is applied to extract data by sequential partitions.
 
@@ -223,7 +229,8 @@ class GetAndUploadRaw(GetAndUploadData):
         row_numbers = 0
         offset = self.chunksize
         index_iterator = 0
-        while row_numbers < real_count_rows.iat[0, 0]:
+
+        while row_numbers < real_count_rows.toDF().collect()[0][0]:
             self.log.info(
                 f"****************** Query data from row number {row_numbers} to {offset} ******************"
             )
@@ -234,8 +241,8 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"SELECT * FROM extraccion_table WHERE row_num > {row_numbers} and row_num <= {offset}"
             )
             self.log.info(f"***** Query: {query_exc}")
-
-            data_exc = conn._get_dataframe(query_exc, chunksize=self.chunksize)
+            data_exc = conn._get_dataframe(query_exc, f"{self.schema}.{self.table['name_query']}", extra_conf={"fetchsize": self.chunksize})
+            data_exc = data_exc.drop_fields('row_num')
             self._process_rows(data=data_exc, date_exc=date_exc, index_iterator=index_iterator)
             row_numbers = offset
             offset += self.chunksize
@@ -258,27 +265,25 @@ class GetAndUploadRaw(GetAndUploadData):
         """
         return original_date
 
-    def _process_rows(self, data: DynamicFrame, date_exc: Any) -> None:
+    def _process_rows(self, data: DynamicFrame, date_exc: Any, index_iterator:int = None) -> None:
         self.log.info(
             "****************** Loading Parquet to S3 ANTES ******************"
         )
-        data.toDF().show(10)
         schema_map = self.create_schema_map(self.schema_structure)
         row_convert = self.mapping_process(data, schema_map)
-        row_convert.toDF().show(10)
         key_parquet,key_del, row_convert = self._get_partition_key(row_convert, date_exc, self.table["source_name"],
                                                       self.table["name"], self.bucket_scope, self.bucket_name)
         self.log.info(
             "****************** Loading Parquet to S3 ******************"
         )
-        self.delete_info_s3(self.bucket_name, key_del)
+        if index_iterator in [None, 0]:
+            self.delete_info_s3(self.bucket_name, key_del)
         partitions_array = []
         for partition in self.schema_structure['partition']:
             partitions_array.append(partition['fieldName'])
         self.log.info(
             f"****************** Loading Parquet to S3 ****************** {key_parquet} partition {partitions_array}"
         )
-        row_convert.toDF().show(10)
         self.upload_data(row_convert, key_parquet, partitions_array)
 
     def _get_partition_key(self, data:DynamicFrame, date_exc: Any, business: str, table: str, bucket_scope: str, bucket_name: str) -> Tuple[str, str, DynamicFrame]:
@@ -337,7 +342,7 @@ class GetAndUploadRaw(GetAndUploadData):
 
         self.log.info("****************** ENDING LOADING ******************")
 
-    def _get_total_rows(self, date_exc: Any = None):
+    def _get_total_rows(self, date_exc: Any = None)-> DynamicFrame:
         """Performs a query to the data source to find out how many records
             exist in total for a given date or, if not given, in general.
 
@@ -348,13 +353,14 @@ class GetAndUploadRaw(GetAndUploadData):
 
         Returns
         -------
-        `pd.DataFrame`
-            Dataframe with the query result.
+        `DynamicFrame`
+            DynamicFrame with the query result.
         """
-        query_count = f"SELECT COUNT(1) FROM {self.schema}.{self.table['name_query']}"
+        table_name = f"{self.schema}.{self.table['name_query']}"
+        query_count = f"SELECT COUNT(1) FROM {table_name}"
         if self.table["extraction_type"] != "full":
             query_count += f" WHERE {self.table['partition_field']} = '{date_exc}'"
 
-        return self.conn._get_dataframe(query_count)
+        return self.conn._get_dataframe(query_count,table_name)
 
 
