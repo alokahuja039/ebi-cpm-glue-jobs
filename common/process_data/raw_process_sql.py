@@ -307,9 +307,9 @@ class GetAndUploadRaw(GetAndUploadData):
         table_with_partitions = self.spark_data_t.sparkSqlQuery(query=sql_query,
                                                                 mapping={"table_origen": data},
                                                                 transformation_ctx=f"{uuid.uuid4()}")
-        key = f"s3://{bucket_name}/{bucket_scope}{business}/{table}_test"
+        key = f"s3://{bucket_name}/{bucket_scope}{business}/{table}"
         partitions = f"year={date_exc[0]}/month={date_exc[1]}/day={date_exc[2]}"
-        key_del = f"{bucket_scope}{business}/{table}_test/{partitions}/"
+        key_del = f"{bucket_scope}{business}/{table}/{partitions}/"
         return key, key_del, table_with_partitions
 
 
