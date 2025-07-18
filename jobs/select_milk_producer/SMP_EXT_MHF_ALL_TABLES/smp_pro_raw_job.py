@@ -182,6 +182,7 @@ table = args['table']
 connection = args['connection']
 bucket = args['bucket']
 schema = args['schema']
-data_controller = GetAndUploadRaw(glue_job=glue_job,table=table,conn_data=connection,bucket=bucket,schema_structure=schema)
+chunksize = args['chunksize']
+data_controller = GetAndUploadRaw(glue_job=glue_job,table=table,conn_data=connection,bucket=bucket,schema_structure=schema,chunksize=chunksize)
 prcoess = data_controller._get_extraction_type()
 glue_job.job.commit()

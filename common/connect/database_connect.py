@@ -55,6 +55,7 @@ class SqlServer():
         if bool(self.config.get("database")):
             base_url += f";databaseName={self.config['database']}"
 
+
         if bool(self.config.get("use_lobs")):
             base_url += f";useLOBs={self.config['use_lobs']}"
         
@@ -121,13 +122,6 @@ class SqlServer():
             "url": self.__url,
             "dbtable": f"({query}) as {table_name}",
             **extra_conf
-        }
-
-        read_options_ = {
-            "partitionColumn": "id",  # columna particionada (entera y balanceada)
-            "lowerBound": "1",
-            "upperBound": "1000000",
-            "numPartitions": "10",  # puedes ajustarlo según el cluster
         }
 
         df =self.spark.read.format("jdbc").options(**read_options).load()
