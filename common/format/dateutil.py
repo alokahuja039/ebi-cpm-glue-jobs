@@ -26,7 +26,7 @@ def today_less_n(n, format_date=None):
         If format_date=None then datetime object.
         If format_date!=None then string object.
     """
-    date_now = datetime.now()
+    date_now = datetime.now(timezone.utc)
     date_subtract = date_now - timedelta(hours=6)
     inicio = date_subtract.date()
     finicial = inicio - relativedelta(days=n)
@@ -91,7 +91,7 @@ def get_date_now(format_date):
     date_string: str
         date string format of returned date
     """
-    date_now = datetime.now()
+    date_now = datetime.now(timezone.utc)
     date_subtract = date_now - timedelta(hours=6)
     date_string = date_subtract.strftime(format_date)
     return date_string
@@ -132,7 +132,7 @@ def get_date_t_1(format_date):
     date_string: str
         date string format of returned date
     """
-    date_now = datetime.now()
+    date_now = datetime.now(timezone.utc)
     date_subtract = date_now - timedelta(days=1, hours=6)
     date_string = date_subtract.strftime(format_date)
     return date_string
