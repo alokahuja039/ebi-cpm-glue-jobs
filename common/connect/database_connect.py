@@ -37,9 +37,10 @@ class SqlServer:
         """
 
         base_url = self.__url
+        if base_url.endswith(";"):
+            base_url = base_url[:-1]
         if bool(self.config.get("use_lobs")):
             base_url += f";useLOBs={self.config['use_lobs']}"
-        
         return base_url
 
 
@@ -73,6 +74,8 @@ class SqlServer:
         """
         logging.info(f"***SQL Server: Executing Query {query} ************")
 
+        if extra_conf is None:
+            extra_conf = {}
         read_options = {
             "user": self.__user,
             "password": self.__password,
