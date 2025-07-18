@@ -73,13 +73,13 @@ class GetAndUploadRaw(GetAndUploadData):
         self.log.info("****************** START EXTRACT: BULK ******************")
 
         query = (
-            f"SELECT distinct {self.table['partition_field']} FROM {self.schema}."
+            f"SELECT distinct {self.table['partition_field']} as dt_to_extract FROM {self.schema}."
             f"{self.table['name_query']}"
         )
         list_date = self.conn._get_dataframe(query,self.table['name_query'])
-        list_date = list_date.toDF().orderBy(self.table['partition_field'], descending=True).collect()
+        list_date = list_date.toDF().orderBy('dt_to_extract', descending=True).collect()
         for d in list_date:
-            date_exc = d[self.table['partition_field']]
+            date_exc = d['dt_to_extract']
             query_exc = (
                 f"SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']} "
                 f"WHERE {self.table['partition_field']} = '{date_exc}'"
@@ -105,14 +105,14 @@ class GetAndUploadRaw(GetAndUploadData):
         start_date = self._convert_dates(self.table["start_date"])
         end_date = self._convert_dates(self.table["end_date"])
         query = (
-            f"SELECT distinct {self.table['partition_field']} FROM {self.schema}.{self.table['name_query']} "
+            f"SELECT distinct {self.table['partition_field']} as dt_to_extract FROM {self.schema}.{self.table['name_query']} "
             f"WHERE ( {self.table['partition_field']} BETWEEN '{start_date}' AND '{end_date}' ) "
         )
 
         list_date = self.conn._get_dataframe(query, self.table['name_query'])
-        list_date = list_date.toDF().orderBy(self.table['partition_field'], descending=True).collect()
+        list_date = list_date.toDF().orderBy('dt_to_extract', descending=True).collect()
         for d in list_date:
-            date_exc = d[self.table['partition_field']]
+            date_exc = d['dt_to_extract']
             self.log.info(
                 f"****************** Query data from date: {date_exc} ******************"
             )
