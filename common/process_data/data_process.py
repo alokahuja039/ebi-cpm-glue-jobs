@@ -3,7 +3,6 @@ from datetime import datetime
 from typing import Dict, Optional, List
 import boto3
 from awsglue.transforms import ApplyMapping
-from pyarrow import Array
 import logging
 from common.tools.data_spark import SparkDataTransformation
 from common.tools.init_job import InitGlueJob
