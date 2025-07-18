@@ -1,12 +1,11 @@
 import logging
-import glob
 import pandas as pd
-from typing import List, Dict, Any
+from typing import  Dict, Any
 
 from common.tools.init_job import InitGlueJob
 from awsglue.dynamicframe import DynamicFrame
 
-class SqlServer():
+class SqlServer:
     """
     A singleton class to represent SQL Server connection handler.
 
@@ -19,13 +18,10 @@ class SqlServer():
         self.glue_job = glue_job
         self.config = config
         self.spark = self.glue_job.spark_session
-        self.drivers = self._get_drivers()
-        self.driver_name = self.config["class_for_name"]
         self.__jdbc_conf = self.glue_job.glue_context.extract_jdbc_conf(connection_name=self.config['connection_name'])
         self.__url = self.__jdbc_conf["fullUrl"]
         self.__user = self.__jdbc_conf["user"]
         self.__password = self.__jdbc_conf["password"]
-        self.encryptor= None
 
 
 

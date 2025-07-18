@@ -15,18 +15,12 @@ class GetAndUploadRaw(GetAndUploadData):
 
     Parameters
     ----------
-    bucket_scope : `str`
-        Bucket key root where the parquet number files will be stored.
     table : `Dict`
         Dictionary that stores all the related information about the table to process.
     bucket : `Dict`
         Bucket name where the parquet/control number files will be stored.
     chunksize : `int`
         Number of rows to include in each chunk.
-    control_number_path : `str`
-        Bucket key root where the control number files will be stored
-    minio_raw: `Minio object`
-        Minio raw client.
     """
 
     def __init__(self,glue_job: InitGlueJob, table: Dict[str, Any], conn_data: Dict[str, str], bucket: Dict[str, Any], schema_structure: Dict[str,Any], chunksize) -> None:
@@ -40,7 +34,6 @@ class GetAndUploadRaw(GetAndUploadData):
         self.bucket = bucket
         self.schema = conn_data.get("schema") if conn_data.get("schema") else table['schema']
         self.schema_structure = schema_structure
-        self.database = conn_data["database"]
         self.format_date = "%Y-%m-%d"
         self.bucket_name = bucket['name']
         self.chunksize = chunksize
