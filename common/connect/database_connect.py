@@ -27,19 +27,7 @@ class SqlServer():
         self.__password = self.__jdbc_conf["password"]
         self.encryptor= None
 
-    
-    @classmethod
-    def _get_drivers(cls) -> List:
-        """
-        Retrive a list with the absolut paths where the drivers are.
 
-        Returns
-        -------
-        root_dir: `List`
-            Paths were the drivers are.
-        """
-        root_dir = "/usr/local/airflow/dags/common/jdbc/*.jar"
-        return glob.glob(root_dir)
 
     def _get_url(self) -> str:
         """
@@ -51,38 +39,13 @@ class SqlServer():
         base_url: `str`
             JDBC url.
         """
-        base_url = f"jdbc:jtds:sqlserver://{self.__host}:{self.__port}"
-        if bool(self.config.get("database")):
-            base_url += f";databaseName={self.config['database']}"
 
-
+        base_url = self.__url
         if bool(self.config.get("use_lobs")):
             base_url += f";useLOBs={self.config['use_lobs']}"
         
         return base_url
 
-    def __enter__(self):
-        self.cursor = self.__conn.cursor()
-        return self
-    
-    def __exit__(self, exc_type, exc_value, exc_traceback):
-        self.cursor.close()
-        self.__conn.close()
-    
-    def _check_connection(self) -> bool:
-        """
-        Check if we can establish a connection to the database server
-        by launching a query.
-
-        Returns
-        -------
-        True|False: `bool`
-            Boolean expression which tells if the query return a result.
-        """
-        query = "SELECT @@VERSION"
-        logging.info("************ SQL Server: Checking Connection ************")
-        df = self._get_dataframe(query)
-        return bool(df.iat[0, 0])
 
     def _table_exist(self, table, schema) -> bool:
         """
@@ -93,9 +56,9 @@ class SqlServer():
         True|False: `bool`
             Boolean expression which tells if the query return a result.
         """
-        df = pd.read_sql(
+        df = self._get_dataframe(
             f"SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE table_schema = '{schema}' AND table_name = '{table}'",
-            self.__conn)
+            table_name=table).toDF().toPandas()
         return bool(df.iat[0, 0])
 
     def _get_dataframe(self, query: str, table_name:str, extra_conf:Dict[str,Any]=None) -> DynamicFrame:
@@ -113,13 +76,11 @@ class SqlServer():
            DataFrame corresponding to the result set of the query string.
         """
         logging.info(f"***SQL Server: Executing Query {query} ************")
-        logging.info(f"*** Connection name {self.config['connection_name']} ************")
-        logging.info(f"*** Table name {table_name} ************")
 
         read_options = {
             "user": self.__user,
             "password": self.__password,
-            "url": self.__url,
+            "url": self._get_url(),
             "dbtable": f"({query}) as {table_name}",
             **extra_conf
         }
