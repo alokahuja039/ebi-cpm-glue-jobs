@@ -72,6 +72,39 @@ class SqlServer:
         df: `pd.DataFrame`
            DataFrame corresponding to the result set of the query string.
         """
+        logging.info(f"***SQL Server: Executing Query create_dynamic_frame {query} ************")
+
+
+        return self.glue_job.glue_context.create_dynamic_frame.from_options(
+            connection_type="sqlserver",
+            connection_options={
+                "useConnectionProperties": "true",
+                "connectionName": self.config['connection_name'],
+                "dbtable": table_name,
+                "sampleQuery": query
+            },
+            transformation_ctx="MicrosoftSQLServer_node"
+        )
+
+
+
+
+
+
+    def _get_dataframe_spark(self, query: str, table_name:str, extra_conf:Dict[str,Any]=None) -> DynamicFrame:
+        """
+        Read SQL query into a DataFrame.
+
+        Parameters
+        ----------
+        query : `str`
+            SQL expression to query.
+
+        Returns
+        -------
+        df: `pd.DataFrame`
+           DataFrame corresponding to the result set of the query string.
+        """
         logging.info(f"***SQL Server: Executing Query {query} ************")
 
         if extra_conf is None:
