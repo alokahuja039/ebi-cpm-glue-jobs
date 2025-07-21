@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Dict, Optional, List
 import boto3
-from awsglue.transforms import ApplyMapping
+from awsglue.transforms import ApplyMapping, ResolveChoice
 import logging
 from common.tools.data_spark import SparkDataTransformation
 from common.tools.init_job import InitGlueJob
@@ -88,17 +88,28 @@ class GetAndUploadData:
             campos = schema['campos']
         for campo in campos:
             mapping.append((
-                campo['fieldName'].lower(),
+                campo['fieldName'],
                 campo['fieldType'].lower(),
-                campo['fieldRename'].lower() if campo.get('fieldRename') else campo['fieldName'].lower(),
+                campo['fieldRename'].lower() if campo.get('fieldRename') else campo['fieldName'],
                 campo['updatedType'].lower() if campo.get('updatedType') else campo['fieldType'].lower()
             ))
         return mapping
 
-    def mapping_process(self, frame, mapping=None):
+    def mapping_process(self, frame, mapping=None, schema: Dict[str, str]=None):
         if mapping is None:
             mapping = self.create_schema_map()
         self.log.info(f"mapa: {mapping}")
+        if schema is None:
+            campos = self.glue_job.args['schema']['campos']
+        else:
+            campos = schema['campos']
+        for campo in campos:
+            if campo['fieldType'].lower() in ['bigint','int', 'integer']:
+                self.log.info(f"Entre: {campo.get('fieldType')}  y {campo['fieldName']}")
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'], "cast:double")])
+                frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'], "cast:int")])
+            frame = ResolveChoice.apply(frame, specs=[(campo['fieldName'], f"cast:{campo['fieldType'].lower()}")])
+
         return ApplyMapping.apply(frame=frame
                                   ,
 
