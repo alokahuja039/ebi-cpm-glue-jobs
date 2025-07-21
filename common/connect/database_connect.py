@@ -78,9 +78,8 @@ class SqlServer:
         return self.glue_job.glue_context.create_dynamic_frame.from_options(
             connection_type="sqlserver",
             connection_options={
-                "url": self._get_url(),
-                "user": self.__user,
-                "password": self.__password,
+                "useConnectionProperties": "true",
+                "connectionName": self.config['connection_name'],
                 "dbtable": table_name,
                 "sampleQuery": query
             },
