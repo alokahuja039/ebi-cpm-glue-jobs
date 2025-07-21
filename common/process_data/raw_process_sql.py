@@ -261,8 +261,7 @@ class GetAndUploadRaw(GetAndUploadData):
             "****************** Loading Parquet to S3 ANTES ******************"
         )
         schema_map = self.create_schema_map(self.schema_structure)
-        row_convert = self.mapping_process(data, schema_map)
-        #row_convert=data
+        row_convert = self.mapping_process(data, schema_map, self.schema_structure)
         key_parquet,key_del, row_convert = self._get_partition_key(row_convert, date_exc, self.table["source_name"],
                                                       self.table["name"], self.bucket_scope, self.bucket_name)
         self.log.info(
@@ -337,7 +336,7 @@ class GetAndUploadRaw(GetAndUploadData):
 
     def upload_data(self, frame,path:str=None, partition_key:List=None):
         self.log.info(
-            f"****************** Loading Parquet to S3 with SPARK ******************"
+            "****************** Loading Parquet to S3 with SPARK ******************"
         )
         frame.toDF().write.partitionBy(partition_key).mode("append").parquet(path)
 
