@@ -1,5 +1,5 @@
 import uuid
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Tuple, List
 
 import pandas as pd
 
@@ -262,6 +262,7 @@ class GetAndUploadRaw(GetAndUploadData):
         )
         schema_map = self.create_schema_map(self.schema_structure)
         row_convert = self.mapping_process(data, schema_map)
+        #row_convert=data
         key_parquet,key_del, row_convert = self._get_partition_key(row_convert, date_exc, self.table["source_name"],
                                                       self.table["name"], self.bucket_scope, self.bucket_name)
         self.log.info(
@@ -333,5 +334,11 @@ class GetAndUploadRaw(GetAndUploadData):
             query_count += f" WHERE {self.table['partition_field']} = '{date_exc}'"
 
         return self.conn._get_dataframe(query_count,table_name)
+
+    def upload_data(self, frame,path:str=None, partition_key:List=None):
+        self.log.info(
+            f"****************** Loading Parquet to S3 with SPARK ******************"
+        )
+        frame.toDF().write.partitionBy(partition_key).mode("append").parquet(path)
 
 
