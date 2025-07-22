@@ -58,7 +58,7 @@ class SqlServer:
             table_name=table).toDF().toPandas()
         return bool(df.iat[0, 0])
 
-    def _get_dataframe(self, query: str, table_name:str, extra_conf:Dict[str,Any]=None) -> DynamicFrame:
+    def _get_dataframe(self, query: str, **kwargs) -> DynamicFrame:
         """
         Read SQL query into a DataFrame.
 
@@ -72,6 +72,8 @@ class SqlServer:
         df: `pd.DataFrame`
            DataFrame corresponding to the result set of the query string.
         """
+
+        table_name = kwargs['table_name']
         logging.info(f"***SQL Server: Executing Query create_dynamic_frame {query} ************")
 
 

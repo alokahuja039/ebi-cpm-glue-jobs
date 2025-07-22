@@ -76,7 +76,7 @@ class GetAndUploadRaw(GetAndUploadData):
             f"SELECT distinct {self.table['partition_field']} as dt_to_extract FROM {self.schema}."
             f"{self.table['name_query']}"
         )
-        list_date = self.conn._get_dataframe(query,self.table['name_query'])
+        list_date = self.conn._get_dataframe(query,table_name=self.table['name_query'])
         list_date = list_date.toDF().orderBy('dt_to_extract', descending=True).collect()
         for d in list_date:
             date_exc = d['dt_to_extract']
@@ -86,7 +86,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             self.log.info(f"***** Query: {query_exc}")
             extra_conf = {"fetchsize":self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc,f"{self.table['name_query']}", extra_conf=extra_conf)
+            data_exc = self.conn._get_dataframe(query_exc,table_name=f"{self.table['name_query']}", extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
         del list_date
@@ -109,7 +109,7 @@ class GetAndUploadRaw(GetAndUploadData):
             f"WHERE ( {self.table['partition_field']} BETWEEN '{start_date}' AND '{end_date}' ) "
         )
 
-        list_date = self.conn._get_dataframe(query, self.table['name_query'])
+        list_date = self.conn._get_dataframe(query,table_name= self.table['name_query'])
         list_date = list_date.toDF().orderBy('dt_to_extract', descending=True).collect()
         for d in list_date:
             date_exc = d['dt_to_extract']
@@ -124,7 +124,7 @@ class GetAndUploadRaw(GetAndUploadData):
             )
             self.log.info(f"***** Query: {query_exc}")
             extra_conf = {"fetchsize": self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc, f"{self.table['name_query']}",
+            data_exc = self.conn._get_dataframe(query_exc,table_name= f"{self.table['name_query']}",
                                                 extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
@@ -147,7 +147,7 @@ class GetAndUploadRaw(GetAndUploadData):
             self.log.info(f"***** Query: {query_exc}")
 
             extra_conf = {"fetchsize": self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc, f"{self.table['name_query']}",
+            data_exc = self.conn._get_dataframe(query_exc,table_name= f"{self.table['name_query']}",
                                                 extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
@@ -174,7 +174,7 @@ class GetAndUploadRaw(GetAndUploadData):
         self.log.info(f"***** Query: {query_exc}")
 
         extra_conf = {"fetchsize": self.chunksize}
-        data_exc = self.conn._get_dataframe(query_exc, f"{self.table['name_query']}",
+        data_exc = self.conn._get_dataframe(query_exc,table_name= f"{self.table['name_query']}",
                                             extra_conf=extra_conf)
         self._process_rows(data_exc, date_delta)
         del data_exc
@@ -194,7 +194,7 @@ class GetAndUploadRaw(GetAndUploadData):
             query_exc = f" SELECT {self.table['columns_to_extract']} FROM {self.schema}.{self.table['name_query']}"
             self.log.info(f"***** Query: {query_exc}")
             extra_conf = {"fetchsize": self.chunksize}
-            data_exc = self.conn._get_dataframe(query_exc,f"{self.table['name_query']}", extra_conf=extra_conf)
+            data_exc = self.conn._get_dataframe(query_exc,table_name=f"{self.table['name_query']}", extra_conf=extra_conf)
             self._process_rows(data_exc, date_exc)
             del data_exc
         else:
@@ -232,7 +232,7 @@ class GetAndUploadRaw(GetAndUploadData):
                 f"SELECT * FROM extraccion_table WHERE row_num > {row_numbers} and row_num <= {offset}"
             )
             self.log.info(f"***** Query: {query_exc}")
-            data_exc = conn._get_dataframe(query_exc, f"{self.table['name_query']}", extra_conf={"fetchsize": self.chunksize})
+            data_exc = conn._get_dataframe(query_exc, table_name=f"{self.table['name_query']}", extra_conf={"fetchsize": self.chunksize})
             data_exc = data_exc.drop_fields('row_num')
             self._process_rows(data=data_exc, date_exc=date_exc, index_iterator=index_iterator)
             row_numbers = offset
@@ -332,7 +332,7 @@ class GetAndUploadRaw(GetAndUploadData):
         if self.table["extraction_type"] != "full":
             query_count += f" WHERE {self.table['partition_field']} = '{date_exc}'"
 
-        return self.conn._get_dataframe(query_count,table_name)
+        return self.conn._get_dataframe(query_count,table_name=table_name)
 
     def upload_data(self, frame,path:str=None, partition_key:List=None):
         self.log.info(
