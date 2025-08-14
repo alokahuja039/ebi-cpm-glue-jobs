@@ -10,6 +10,8 @@ WITH production_output_sum AS
     LEFT JOIN 
         smp_pro_kpis.standard_name_facilities 
         ON company_name = company
+    WHERE
+        "routing no" not in ('CONTRACT BLENDING','CONTRACT BLENDING 2','CONTRACT BLENDING MH')
     GROUP BY
         `production date`, name_visual,`routing no`
     ORDER BY
@@ -42,7 +44,7 @@ ON
     AND c.Category = cl.Category
 WHERE
 	c.company not in ('SSN') and valid > 0
-	AND cl.routing_no not in ('CONTRACT BLENDING','CONTRACT BLENDING 2')
+	AND cl.routing_no not in ('CONTRACT BLENDING','CONTRACT BLENDING 2','')
 ),
 
 complaints_daily as 
