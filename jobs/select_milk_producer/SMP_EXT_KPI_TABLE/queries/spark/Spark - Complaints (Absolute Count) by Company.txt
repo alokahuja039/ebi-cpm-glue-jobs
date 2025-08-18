@@ -10,25 +10,43 @@ all_combinations AS (
     SELECT m.date, c.company
     FROM months m
     CROSS JOIN companies c
-)
-SELECT 
-    ac.date,
-    ac.company,
-    COALESCE(cd.value, 0) as value
-FROM 
-    all_combinations ac
-LEFT JOIN (
-    SELECT  
-        date_format(date_trunc('month', created_date), 'yyyy-MM-dd') as date,
-        company,
-        sum(complaints) as value 
+), complaints_abosulte AS (
+    SELECT 
+        ac.date,
+        ac.company,
+        COALESCE(cd.value, 0) as value
     FROM 
-        complaints_daily 
-    WHERE 
-        category IN ('QUALITY', 'SERVICE')
-    GROUP BY 
-        date_trunc('month', created_date), company
-) cd
-ON ac.date = cd.date AND ac.company = cd.company
-ORDER BY 
-    ac.date, ac.company;
+        all_combinations ac
+    LEFT JOIN (
+        SELECT  
+            date_format(date_trunc('month', created_date), 'yyyy-MM-dd') as date,
+            company,
+            sum(complaints) as value 
+        FROM 
+            complaints_daily 
+        WHERE 
+            category IN ('QUALITY', 'SERVICE')
+        GROUP BY 
+            date_trunc('month', created_date), company
+    ) cd
+    ON ac.date = cd.date AND ac.company = cd.company
+    ORDER BY 
+        ac.date, ac.company
+)
+
+SELECT
+    c.date,
+    c.company, 
+    CASE
+        WHEN c.company = 'MHF' THEN mhf.mhf_value
+        ELSE c.value
+    END as value
+FROM complaints_abosulte c
+LEFT JOIN (
+    SELECT c.date, sum(c.value) as mhf_value
+    FROM complaints_abosulte c
+    WHERE c.company in ('MHF','MHF - NL','MHF - TO')
+    GROUP BY c.date
+) as mhf on c.date=mhf.date
+WHERE company in ('MHF','MHF - NL','MHF - TO')
+ORDER BY date desc
