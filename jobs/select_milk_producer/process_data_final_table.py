@@ -180,9 +180,9 @@ SELECT
       AND t.date >= (SELECT first_sunday FROM first_sunday)
       AND t.date <= (SELECT last_of_month FROM params)
     THEN CONCAT('week',
-          1 + FLOOR(
-                DATEDIFF(t.date, (SELECT first_sunday FROM first_sunday)) / 7
-              )
+      LEAST(1 + FLOOR(
+        DATEDIFF(t.date, (SELECT first_sunday FROM first_sunday)) / 7
+      ), 5)
     )
     WHEN
       t.frequency = 'monthly'
