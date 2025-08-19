@@ -36,7 +36,7 @@ information = {"kpi_table":{
         "from":"2024-01-01",
     },
     "bucket_data":{
-        "path": "smp/data/KPIS_DATA/",
+        "path": "smp/data/KPIS_DATA/cost_per_pound_of_solids_company",
         "bucket_name": "ebi-pro-master-data"
     }
 }
@@ -75,7 +75,7 @@ select date,
        company,
        'weekly' as frequency,
         year(date) AS year,
-        month(date) AS month,       
+        month(date) AS month       
     from table_name_ 
 '''
 
@@ -88,6 +88,7 @@ total_table = spark_data_t.sparkUnion( unionType="ALL",
                                       mapping={"source1": missing_updated,
                                                "source2": kpi_updated},
                                       transformation_ctx="terminations_total_table")
+
 
 
 sql_missing_updated= f'''
@@ -114,10 +115,11 @@ calendar_ext AS (
   SELECT date, frequency, month(date) as month, year(date) as year FROM calendar
 ),
 companies AS (
-  SELECT 'companya' AS company UNION ALL
-  SELECT 'companyb' UNION ALL
-  SELECT 'companyc' UNION ALL
-  SELECT 'companyd'
+  SELECT 'CDF' AS company UNION ALL
+  SELECT 'CDFSW' UNION ALL
+  SELECT 'MHF - NL' UNION ALL
+  SELECT 'MHF - TO' UNION ALL
+    SELECT 'SCS'
 ),
 all_combinations AS (
   SELECT c.date, c.frequency, c.month, c.year, co.company
@@ -152,4 +154,4 @@ final_total_table = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
 
 get_upload_data = GetAndUploadData(glue_job, {}, {})
 get_upload_data.upload_data_one_file(final_total_table, information['bucket_data']['path'], information['bucket_data']['bucket_name'],
-                                     information['kpi_table']['kpi_table_name'])
+                                     f"{information['kpi_table']['kpi_table_name']}.parquet")
