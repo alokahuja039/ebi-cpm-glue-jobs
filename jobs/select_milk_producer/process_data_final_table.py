@@ -126,13 +126,31 @@ all_combinations AS (
   FROM calendar_ext c
   CROSS JOIN companies co
 )
-SELECT 
-   a.date,
-   a.frequency,
-   a.month,
-   a.year,
-   a.company,
-   b.value
+SELECT
+  a.date,
+  a.frequency,
+  a.month,
+  a.year,
+  a.company,
+  b.value,
+-- Cálculo del primer día del mes
+  date_trunc('MONTH', a.date) AS first_of_month,
+-- Cálculo de semana del mes para fechas semanales
+  CASE
+    WHEN a.frequency = 'weekly' THEN
+      CONCAT('week', 1 +
+        FLOOR(DATEDIFF(a.date, 
+            NEXT_DAY(DATE_ADD(DATE_TRUNC('MONTH', a.date), -1), 'SU')
+        ) / 7)
+      )
+    WHEN a.frequency = 'monthly' AND a.date = DATE_TRUNC('MONTH', a.date) 
+         AND a.year = YEAR(CURRENT_DATE()) AND a.month = MONTH(CURRENT_DATE())
+      THEN 'currentmonth'
+    WHEN a.frequency = 'monthly' AND a.date = DATE_TRUNC('MONTH', a.date) 
+         AND (a.year < YEAR(CURRENT_DATE()) OR (a.year = YEAR(CURRENT_DATE()) AND a.month < MONTH(CURRENT_DATE())))
+      THEN 'lastmonth'
+    ELSE NULL
+  END AS time_period
 FROM all_combinations a
 LEFT JOIN mi_tabla b
  ON a.date = b.date
@@ -141,7 +159,6 @@ AND a.month = b.month
 AND a.year = b.year
 AND a.company = b.company
 ORDER BY a.date, a.frequency, a.company
-
 
 '''
 
