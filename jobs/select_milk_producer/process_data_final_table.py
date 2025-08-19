@@ -90,7 +90,6 @@ total_table = spark_data_t.sparkUnion( unionType="ALL",
                                       transformation_ctx="terminations_total_table")
 
 
-
 sql_missing_updated= f'''
 
 WITH
@@ -135,36 +134,13 @@ all_combinations AS (
     FROM calendar_ext c
     CROSS JOIN companies co
 )
-SELECT
-  a.date,
-  a.frequency,
-  a.month,
-  a.year,
-  a.company,
-  b.value,
-  CASE
-    WHEN 
-      a.frequency = 'weekly'
-      AND year(a.date) = year(current_date())
-      AND month(a.date) = month(current_date())
-    THEN CONCAT('week',
-        1 + FLOOR(
-              DATEDIFF(
-                a.date, 
-                NEXT_DAY(DATE_ADD(DATE_TRUNC('MONTH', a.date), -1), 'SU')
-              ) / 7
-            )
-       )
-    WHEN 
-      a.frequency = 'monthly'
-      AND a.date = date_trunc('MONTH', current_date())
-    THEN 'currentmonth'
-    WHEN 
-      a.frequency = 'monthly'
-      AND a.date = date_trunc('MONTH', add_months(current_date(), -1))
-    THEN 'lastmonth'
-    ELSE NULL
-  END AS time_period
+SELECT 
+   a.date,
+   a.frequency,
+   a.month,
+   a.year,
+   a.company,
+   b.value
 FROM all_combinations a
 LEFT JOIN mi_tabla b
  ON a.date = b.date
@@ -175,15 +151,63 @@ AND a.company = b.company
 ORDER BY a.date, a.frequency, a.company
 
 
+
+
 '''
 
 final_total_table = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
                                       mapping={"mi_tabla": total_table},
                                       transformation_ctx="clean_procedures")
 
+sql_period_time_colum= f'''
 
+WITH
+first_sunday AS (
+  SELECT
+    date_sub(date_trunc('MONTH', current_date()), dayofweek(date_trunc('MONTH', current_date())) - 1 ) AS first_sunday
+),
+params AS (
+  SELECT
+    date_trunc('MONTH', current_date()) AS first_of_month,
+    last_day(current_date()) AS last_of_month,
+    date_trunc('MONTH', add_months(current_date(), -1)) AS first_of_lastmonth
+)
+SELECT
+  t.*,
+  CASE
+    WHEN 
+      t.frequency = 'weekly'
+      AND t.date >= (SELECT first_sunday FROM first_sunday)
+      AND t.date <= (SELECT last_of_month FROM params)
+    THEN CONCAT('week',
+          1 + FLOOR(
+                DATEDIFF(t.date, (SELECT first_sunday FROM first_sunday)) / 7
+              )
+    )
+    WHEN
+      t.frequency = 'monthly'
+      AND t.date = (SELECT first_of_month FROM params)
+    THEN 'currentmonth'
+    WHEN
+      t.frequency = 'monthly'
+      AND t.date = (SELECT first_of_lastmonth FROM params)
+    THEN 'lastmonth'
+    ELSE NULL
+  END AS time_period
+FROM mi_tabla as t
+ORDER BY t.date, t.frequency, t.company
+;
+
+
+
+
+'''
+
+period_time_colum_table = spark_data_t.sparkSqlQuery(query=sql_period_time_colum,
+                                      mapping={"mi_tabla": final_total_table},
+                                      transformation_ctx="clean_procedures")
 
 
 get_upload_data = GetAndUploadData(glue_job, {}, {})
-get_upload_data.upload_data_one_file(final_total_table, information['bucket_data']['path'], information['bucket_data']['bucket_name'],
+get_upload_data.upload_data_one_file(period_time_colum_table, information['bucket_data']['path'], information['bucket_data']['bucket_name'],
                                      f"{information['kpi_table']['kpi_table_name']}.parquet")
