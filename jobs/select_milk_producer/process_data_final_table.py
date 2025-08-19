@@ -93,26 +93,35 @@ total_table = spark_data_t.sparkUnion( unionType="ALL",
 
 sql_missing_updated= f'''
 
-WITH date_limits AS (
-  SELECT min(date) AS min_date, max(date) AS max_date FROM mi_tabla
+WITH
+date_limits AS (
+    SELECT
+      min(date) AS min_date,
+      last_day(current_date()) AS max_date
+    FROM mi_tabla
 ),
 all_dates AS (
-  SELECT explode(sequence(min_date, max_date, interval 1 day)) AS date
-  FROM date_limits
+    SELECT explode(sequence(min_date, max_date, interval 1 day)) AS date
+    FROM date_limits
 ),
 sundays AS (
-  SELECT date, 'weekly' as frequency FROM all_dates WHERE date_format(date, 'u') = 7
+    SELECT date, 'weekly' AS frequency
+    FROM all_dates
+    WHERE date_format(date, 'u') = 7
 ),
 first_of_month AS (
-  SELECT date, 'monthly' as frequency FROM all_dates WHERE day(date) = 1
+    SELECT date, 'monthly' AS frequency
+    FROM all_dates
+    WHERE day(date) = 1
 ),
 calendar AS (
-  SELECT date, frequency FROM sundays
-  UNION ALL
-  SELECT date, frequency FROM first_of_month
+    SELECT date, frequency FROM sundays
+    UNION ALL
+    SELECT date, frequency FROM first_of_month
 ),
 calendar_ext AS (
-  SELECT date, frequency, month(date) as month, year(date) as year FROM calendar
+    SELECT date, frequency, month(date) as month, year(date) as year
+    FROM calendar
 ),
 companies AS (
   SELECT 'CDF' AS company UNION ALL
@@ -122,9 +131,9 @@ companies AS (
     SELECT 'SCS'
 ),
 all_combinations AS (
-  SELECT c.date, c.frequency, c.month, c.year, co.company
-  FROM calendar_ext c
-  CROSS JOIN companies co
+    SELECT c.date, c.frequency, c.month, c.year, co.company
+    FROM calendar_ext c
+    CROSS JOIN companies co
 )
 SELECT
   a.date,
@@ -133,22 +142,27 @@ SELECT
   a.year,
   a.company,
   b.value,
--- Cálculo del primer día del mes
-  date_trunc('MONTH', a.date) AS first_of_month,
--- Cálculo de semana del mes para fechas semanales
   CASE
-    WHEN a.frequency = 'weekly' THEN
-      CONCAT('week', 1 +
-        FLOOR(DATEDIFF(a.date, 
-            NEXT_DAY(DATE_ADD(DATE_TRUNC('MONTH', a.date), -1), 'SU')
-        ) / 7)
-      )
-    WHEN a.frequency = 'monthly' AND a.date = DATE_TRUNC('MONTH', a.date) 
-         AND a.year = YEAR(CURRENT_DATE()) AND a.month = MONTH(CURRENT_DATE())
-      THEN 'currentmonth'
-    WHEN a.frequency = 'monthly' AND a.date = DATE_TRUNC('MONTH', a.date) 
-         AND (a.year < YEAR(CURRENT_DATE()) OR (a.year = YEAR(CURRENT_DATE()) AND a.month < MONTH(CURRENT_DATE())))
-      THEN 'lastmonth'
+    WHEN 
+      a.frequency = 'weekly'
+      AND year(a.date) = year(current_date())
+      AND month(a.date) = month(current_date())
+    THEN CONCAT('week',
+        1 + FLOOR(
+              DATEDIFF(
+                a.date, 
+                NEXT_DAY(DATE_ADD(DATE_TRUNC('MONTH', a.date), -1), 'SU')
+              ) / 7
+            )
+       )
+    WHEN 
+      a.frequency = 'monthly'
+      AND a.date = date_trunc('MONTH', current_date())
+    THEN 'currentmonth'
+    WHEN 
+      a.frequency = 'monthly'
+      AND a.date = date_trunc('MONTH', add_months(current_date(), -1))
+    THEN 'lastmonth'
     ELSE NULL
   END AS time_period
 FROM all_combinations a
@@ -159,6 +173,7 @@ AND a.month = b.month
 AND a.year = b.year
 AND a.company = b.company
 ORDER BY a.date, a.frequency, a.company
+
 
 '''
 
