@@ -22,12 +22,12 @@ spark_data_t = SparkDataTransformation(glueContext)
 
 
 information = {"kpi_table":{
-                "kpi_table_name":"cost_per_pound_of_solids_company",
+                "kpi_table_name":"cost_per_cwt_company",
                 "schema":"smp_pro_kpis",
                 "frequency": "monthly"
             },
             "missing_table":{
-                "kpi_table_name":"cost_per_pound_of_solids_weekly",
+                "kpi_table_name":"cost_per_cwt_weekly",
                 "schema":"smp_core_kpi_file_master",
                 "frequency": "weekly"
             },
@@ -58,7 +58,7 @@ sql_kpi_updated=f'''
 select date,
        value,
        company,
-       'monthly' as frequency,
+       '{information["kpi_table"]["frequency"]}' as frequency,
         year(date) AS year,
         month(date) AS month       
     from table_name_ 
@@ -73,7 +73,7 @@ sql_missing_updated=f'''
 select date,
        value,
        company,
-       'weekly' as frequency,
+       '{information["missing_table"]["frequency"]}' as frequency,
         year(date) AS year,
         month(date) AS month       
     from table_name_ 
