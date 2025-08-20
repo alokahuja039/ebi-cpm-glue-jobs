@@ -88,15 +88,23 @@ needed_tables = {"table_sources":
             "database": "smp_workday_master"
         }
     ]}
-arr_info = [
-    {'kpi_table': {'kpi_table_name': 'asset_utilization_company', 'schema': 'smp_pro_kpis', 'frequency': 'weekly'},
+arr_info = [{'kpi_table': {'kpi_table_name': 'asset_utilization_company', 'schema': 'smp_pro_kpis', 'frequency': 'weekly'},
      'missing_table': {'kpi_table_name': 'asset_utilization_24_7_365__monthly', 'schema': 'smp_core_kpi_file_master',
                        'frequency': 'monthly'}, 'missing_table_dwh': {
-        'query': "WITH kpi_asset_ut_by_faci AS \n(\n    SELECT\ncompany,\n        production_date ,\n        sum(run_time_minutes) as run_time_minutes ,\n        sum(labor_minutes) as labor_minutes ,\n        sum(run_time_hours) as run_time_hours ,\n        sum(labor_hours) as labor_hours ,\n        sum(calendar_time) as calendar_time\n    FROM \n        production_time_sum\n    WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')\n    GROUP BY \n    \tcompany, production_date\n    ORDER BY \n    \tcompany, production_date\n), kpi_weekly as\n(\nSELECT \n    date_format(date_trunc('week', date_sub(production_date, 1)),'yyyy-MM-dd') as date, \n    (sum(run_time_hours)/sum(calendar_time)) as value,\n    company,\n    'weekly' AS frequency,\n    EXTRACT(month FROM date_trunc('week', date_sub(production_date, 1))) AS month,\n    EXTRACT(year FROM date_trunc('week', date_sub(production_date, 1))) AS year\nFROM \n    kpi_asset_ut_by_faci\nGROUP BY\n    date_trunc('week', date_sub(production_date, 1)),\n    company,\n    EXTRACT(month FROM date_trunc('week', date_sub(production_date, 1))),\n    EXTRACT(year FROM date_trunc('week', date_sub(production_date, 1)))\n), kpi_monthly as\n(\nSELECT \n    date_format(date_trunc('month', production_date),'yyyy-MM') as date, \n    (sum(run_time_hours)/sum(calendar_time)) as value,\n    company,\n    'monthly' AS frequency,\n    EXTRACT(month FROM production_date) AS month,\n    EXTRACT(year FROM production_date) AS year\nFROM \n    kpi_asset_ut_by_faci\nGROUP BY\n    date_trunc('month', production_date),\n    company,\n    EXTRACT(month FROM production_date),\n    EXTRACT(year FROM production_date)\n)\nSELECT\n    date,\n    value,\n    frequency,\n    month,\n    year,\n    company\nFROM kpi_weekly\nUNION ALL\nSELECT\n    date,\n    value,\n    frequency,\n    month,\n    year,\n    company\nFROM kpi_monthly\nORDER BY\n    company, year, month, frequency, date;",
-        'data_source': ['production_time_sum'], 'frequency': 'monthly'}}
-]
+        'query': "WITH kpi_asset_ut_by_faci AS \n(\n    SELECT\ncompany,\n        production_date ,\n        sum(run_time_minutes) as run_time_minutes ,\n        sum(labor_minutes) as labor_minutes ,\n        sum(run_time_hours) as run_time_hours ,\n        sum(labor_hours) as labor_hours ,\n        sum(calendar_time) as calendar_time\n    FROM \n        production_time_sum\n    WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')\n    GROUP BY \n    \tcompany, production_date\n    ORDER BY \n    \tcompany, production_date\n), kpi_weekly as\n(\nSELECT \n    date_format(date_add(date_trunc('week', date_add(production_date, 1)), -1), 'yyyy-MM-dd') as date, \n    (sum(run_time_hours)/sum(calendar_time)) as value,\n    company,\n    'weekly' AS frequency,\n    EXTRACT(month FROM date_add(date_trunc('week', date_add(production_date, 1)), -1)) AS month,\n    EXTRACT(year FROM date_add(date_trunc('week', date_add(production_date, 1)), -1)) AS year\nFROM \n    kpi_asset_ut_by_faci\nGROUP BY\n    date_add(date_trunc('week', date_add(production_date, 1)), -1),\n    company,\n    EXTRACT(month FROM date_add(date_trunc('week', date_add(production_date, 1)), -1)),\n    EXTRACT(year FROM date_add(date_trunc('week', date_add(production_date, 1)), -1))\n), kpi_monthly as\n(\nSELECT \n    date_format(date_trunc('month', production_date), 'yyyy-MM-dd') as date, \n    (sum(run_time_hours)/sum(calendar_time)) as value,\n    company,\n    'monthly' AS frequency,\n    EXTRACT(month FROM production_date) AS month,\n    EXTRACT(year FROM production_date) AS year\nFROM \n    kpi_asset_ut_by_faci\nGROUP BY\n    date_trunc('month', production_date),\n    company,\n    EXTRACT(month FROM production_date),\n    EXTRACT(year FROM production_date)\n)\nSELECT\n    date,\n    value,\n    frequency,\n    month,\n    year,\n    company\nFROM kpi_weekly\nUNION ALL\nSELECT\n    date,\n    value,\n    frequency,\n    month,\n    year,\n    company\nFROM kpi_monthly\nORDER BY\n    company, year, month, frequency, date; ",
+        'data_source': ['production_time_sum'], 'frequency': 'monthly'}}]
 
+print("Antes del table mapping")
+table_mapping = {}
+for table in needed_tables['table_sources']:
+    AthenaTable = glue_job.glue_context.create_dynamic_frame.from_catalog(database=table["database"],
+                                                                          table_name=table["table_name"],
+                                                                          transformation_ctx=table[
+                                                                              "table_name"])
+    table_mapping[table['table_name']] = AthenaTable
+print("Antes del for")
 for information in arr_info:
+    print(f"Antes de kpi table = {information['kpi_table']['kpi_table_name']}")
     kpi_table = glueContext.create_dynamic_frame.from_catalog(database=information['kpi_table']['schema'],
                                                               table_name=information['kpi_table']['kpi_table_name'],
                                                               transformation_ctx="kpi_table")
@@ -119,6 +127,7 @@ for information in arr_info:
     tables_union.append(kpi_updated)
 
     if information.get('missing_table'):
+        print(f"Antes de missing_table table = {information['missing_table']['kpi_table_name']}")
         kpi_missing_frequency = glueContext.create_dynamic_frame.from_catalog(
             database=information['missing_table']['schema'], table_name=information['missing_table']['kpi_table_name'],
             transformation_ctx="kpi_table_core")
@@ -141,18 +150,14 @@ for information in arr_info:
         tables_union.append(missing_updated)
 
     if information.get('missing_table_dwh'):
-        table_mapping = {}
-        for table in needed_tables['table_sources']:
-            AthenaTable = glue_job.glue_context.create_dynamic_frame.from_catalog(database=table["database"],
-                                                                                  table_name=table["table_name"],
-                                                                                  transformation_ctx=table[
-                                                                                      "table_name"])
-            table_mapping[table['table_name']] = AthenaTable
-        aux_mapping = {key: table_mapping[key] for key in information['missing_table_dwh']['data_source']}
-        missing_table_dwh = spark_data_t.sparkSqlQuery(query=information['missing_table_dwh']['query'],
-                                                       mapping=aux_mapping,
-                                                       transformation_ctx="kpi_table")
+        print(f"Antes de missing_table_dwh table = {information['missing_table_dwh']['query']}")
 
+        aux_mapping_2 = {key: table_mapping[key] for key in information['missing_table_dwh']['data_source']}
+        missing_table_dwh = spark_data_t.sparkSqlQuery(query=information['missing_table_dwh']['query'],
+                                                       mapping=aux_mapping_2,
+                                                       transformation_ctx="kpi_table")
+        del aux_mapping_2
+        print(f"Antes de missing_table_dwh_sql = {information['missing_table_dwh']['query']}")
         missing_table_dwh_sql = f'''
                         
                         select date,
@@ -169,13 +174,20 @@ for information in arr_info:
                                                                mapping={"table_name_": missing_table_dwh},
                                                                transformation_ctx="kpi_table")
         tables_union.append(missing_table_dwh_updated)
+    total_table = kpi_updated
+    if len(tables_union) >= 2:
+        total_table = spark_data_t.sparkUnion(unionType="ALL",
+                                              mapping={"source1": tables_union[0],
+                                              "source2": tables_union[1]},
+                                              transformation_ctx="terminations_total_table")
+        if len(tables_union) > 2:
+            total_table = spark_data_t.sparkUnion(unionType="ALL",
+                                                  mapping={"source1": total_table,
+                                                           "source2": tables_union[2]},
+                                                  transformation_ctx="terminations_total_table")
 
-    aux_mapping_tables = {f"source_{i + 1}": valor for i, valor in enumerate(tables_union)}
 
-    total_table = spark_data_t.sparkUnion(unionType="ALL",
-                                          mapping=aux_mapping_tables,
-                                          transformation_ctx="terminations_total_table")
-
+    print(f"Antes de COUNT = ")
     n_result_sql = """
                    SELECT COUNT(*) AS n
                    FROM table_name_
@@ -187,7 +199,7 @@ for information in arr_info:
                                                 transformation_ctx="clean_procedures")
 
     n_result = n_result_table.toDF().collect()[0]['n']
-
+    print(f"Antes de n_result = {n_result}")
     if n_result > 0:
         companies_for_sql = [company for company in companies_array if company not in ('MHF - NL', 'MHF - TO')]
         companies_for_sql.append('MHF')
@@ -196,6 +208,9 @@ for information in arr_info:
 
     companies_sql = " UNION ALL\n".join([f"SELECT '{company}' AS company" if i == 0 else f"SELECT '{company}'"
                                          for i, company in enumerate(companies_for_sql)])
+
+    print(f"Antes de MISSING UPDATED = {companies_sql}")
+
     sql_missing_updated = f'''
     
     WITH
@@ -206,7 +221,7 @@ for information in arr_info:
         FROM mi_tabla
     ),
     all_dates AS (
-        SELECT explode(sequence(min_date, max_date, interval 1 day)) AS date
+        SELECT explode(sequence(cast(min_date, max_date, interval 1 day)) AS date
         FROM date_limits
     ),
     sundays AS (
