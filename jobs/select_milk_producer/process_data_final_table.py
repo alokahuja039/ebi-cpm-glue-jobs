@@ -221,7 +221,7 @@ for information in arr_info:
         FROM mi_tabla
     ),
     all_dates AS (
-        SELECT explode(sequence(cast(min_date, max_date, interval 1 day)) AS date
+        SELECT explode(sequence(cast(min_date as date), cast(max_date as date), interval 1 day)) AS date
         FROM date_limits
     ),
     sundays AS (
