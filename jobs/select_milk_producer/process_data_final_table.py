@@ -20,194 +20,294 @@ spark = glueContext.spark_session
 logger = glueContext.get_logger()
 spark_data_t = SparkDataTransformation(glueContext)
 
+companies_array = ['CDF', 'CDFSW', 'MHF - NL', 'MHF - TO', 'SCS']
+needed_tables = {"table_sources":
+    [
+        {
+            "table_name": "kpi_counts_types",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "kpi_cpp_by_loc",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "labor_and_pounds_per_day",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "production_time_sum",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "warehouse_shipment_daily",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "complaints_daily",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "job_requisition_historical",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "sales_shipments_daily",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "pounds_in_1M_and_complaints",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "pounds_in_out_daily",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "osha_monthly_accumulated",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "osha_monthly_accumulated_company",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "production_schedule_daily",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "production_target_daily",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "courses_historical_compress",
+            "database": "smp_pro_kpis"
+        },
+        {
+            "table_name": "active_employee_compress",
+            "database": "smp_workday_master"
+        }
+    ]}
+arr_info = [
+    {'kpi_table': {'kpi_table_name': 'asset_utilization_company', 'schema': 'smp_pro_kpis', 'frequency': 'weekly'},
+     'missing_table': {'kpi_table_name': 'asset_utilization_24_7_365__monthly', 'schema': 'smp_core_kpi_file_master',
+                       'frequency': 'monthly'}, 'missing_table_dwh': {
+        'query': "WITH kpi_asset_ut_by_faci AS \n(\n    SELECT\ncompany,\n        production_date ,\n        sum(run_time_minutes) as run_time_minutes ,\n        sum(labor_minutes) as labor_minutes ,\n        sum(run_time_hours) as run_time_hours ,\n        sum(labor_hours) as labor_hours ,\n        sum(calendar_time) as calendar_time\n    FROM \n        production_time_sum\n    WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')\n    GROUP BY \n    \tcompany, production_date\n    ORDER BY \n    \tcompany, production_date\n), kpi_weekly as\n(\nSELECT \n    date_format(date_trunc('week', date_sub(production_date, 1)),'yyyy-MM-dd') as date, \n    (sum(run_time_hours)/sum(calendar_time)) as value,\n    company,\n    'weekly' AS frequency,\n    EXTRACT(month FROM date_trunc('week', date_sub(production_date, 1))) AS month,\n    EXTRACT(year FROM date_trunc('week', date_sub(production_date, 1))) AS year\nFROM \n    kpi_asset_ut_by_faci\nGROUP BY\n    date_trunc('week', date_sub(production_date, 1)),\n    company,\n    EXTRACT(month FROM date_trunc('week', date_sub(production_date, 1))),\n    EXTRACT(year FROM date_trunc('week', date_sub(production_date, 1)))\n), kpi_monthly as\n(\nSELECT \n    date_format(date_trunc('month', production_date),'yyyy-MM') as date, \n    (sum(run_time_hours)/sum(calendar_time)) as value,\n    company,\n    'monthly' AS frequency,\n    EXTRACT(month FROM production_date) AS month,\n    EXTRACT(year FROM production_date) AS year\nFROM \n    kpi_asset_ut_by_faci\nGROUP BY\n    date_trunc('month', production_date),\n    company,\n    EXTRACT(month FROM production_date),\n    EXTRACT(year FROM production_date)\n)\nSELECT\n    date,\n    value,\n    frequency,\n    month,\n    year,\n    company\nFROM kpi_weekly\nUNION ALL\nSELECT\n    date,\n    value,\n    frequency,\n    month,\n    year,\n    company\nFROM kpi_monthly\nORDER BY\n    company, year, month, frequency, date;",
+        'data_source': ['production_time_sum'], 'frequency': 'monthly'}}
+]
 
-information = {"kpi_table":{
-                "kpi_table_name":"cost_per_cwt_company",
-                "schema":"smp_pro_kpis",
-                "frequency": "monthly"
-            },
-            "missing_table":{
-                "kpi_table_name":"cost_per_cwt_weekly",
-                "schema":"smp_core_kpi_file_master",
-                "frequency": "weekly"
-            },
-    "requested_data":{
-        "companies":[],
-        "from":"2024-01-01",
-    },
-    "bucket_data":{
-        "path": "smp/data/KPIS_DATA/",
-        "bucket_name": "ebi-pro-master-data"
-    }
-}
+for information in arr_info:
+    kpi_table = glueContext.create_dynamic_frame.from_catalog(database=information['kpi_table']['schema'],
+                                                              table_name=information['kpi_table']['kpi_table_name'],
+                                                              transformation_ctx="kpi_table")
+    tables_union = []
 
-kpi_table = glueContext.create_dynamic_frame.from_catalog(database=information['kpi_table']['schema'], table_name=information['kpi_table']['kpi_table_name'], transformation_ctx="kpi_table")
+    sql_kpi_updated = f'''
 
-kpi_missing_frequency = glueContext.create_dynamic_frame.from_catalog(database=information['missing_table']['schema'], table_name=information['missing_table']['kpi_table_name'], transformation_ctx="kpi_table_core")
+    select date,
+           value,
+           company,
+           '{information["kpi_table"]["frequency"]}' as frequency,
+            year(date) AS year,
+            month(date) AS month       
+        from table_name_ 
+    '''
 
-columns = [field.name for field in kpi_table.schema().fields]
-print(columns)
+    kpi_updated = spark_data_t.sparkSqlQuery(query=sql_kpi_updated,
+                                             mapping={"table_name_": kpi_table},
+                                             transformation_ctx="clean_procedures")
+    tables_union.append(kpi_updated)
 
-columns = [field.name for field in kpi_missing_frequency.schema().fields]
-print(columns)
+    if information.get('missing_table'):
+        kpi_missing_frequency = glueContext.create_dynamic_frame.from_catalog(
+            database=information['missing_table']['schema'], table_name=information['missing_table']['kpi_table_name'],
+            transformation_ctx="kpi_table_core")
 
+        sql_missing_updated = f'''
 
+        select date,
+               value,
+               company,
+               '{information["missing_table"]["frequency"]}' as frequency,
+                year(date) AS year,
+                month(date) AS month       
+            from table_name_ 
+        '''
 
-sql_kpi_updated=f'''
+        missing_updated = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
+                                                     mapping={"table_name_": kpi_missing_frequency},
+                                                     transformation_ctx="clean_procedures")
 
-select date,
-       value,
-       company,
-       '{information["kpi_table"]["frequency"]}' as frequency,
-        year(date) AS year,
-        month(date) AS month       
-    from table_name_ 
-'''
+        tables_union.append(missing_updated)
 
+    if information.get('missing_table_dwh'):
+        table_mapping = {}
+        for table in needed_tables['table_sources']:
+            AthenaTable = glue_job.glue_context.create_dynamic_frame.from_catalog(database=table["database"],
+                                                                                  table_name=table["table_name"],
+                                                                                  transformation_ctx=table[
+                                                                                      "table_name"])
+            table_mapping[table['table_name']] = AthenaTable
+        aux_mapping = {key: table_mapping[key] for key in information['missing_table_dwh']['data_source']}
+        missing_table_dwh = spark_data_t.sparkSqlQuery(query=information['missing_table_dwh']['query'],
+                                                       mapping=aux_mapping,
+                                                       transformation_ctx="kpi_table")
 
-kpi_updated = spark_data_t.sparkSqlQuery(query=sql_kpi_updated,
-                                      mapping={"table_name_": kpi_table},
-                                      transformation_ctx="clean_procedures")
-sql_missing_updated=f'''
+        missing_table_dwh_sql = f'''
+                        
+                        select date,
+                               value,
+                               company,
+                               '{information["missing_table_dwh"]["frequency"]}' as frequency,
+                                year(date) AS year,
+                                month(date) AS month   
+                            from table_name_ 
+                            where frequency = '{information['missing_table_dwh']['frequency']}'
+                        '''
 
-select date,
-       value,
-       company,
-       '{information["missing_table"]["frequency"]}' as frequency,
-        year(date) AS year,
-        month(date) AS month       
-    from table_name_ 
-'''
+        missing_table_dwh_updated = spark_data_t.sparkSqlQuery(query=missing_table_dwh_sql,
+                                                               mapping={"table_name_": missing_table_dwh},
+                                                               transformation_ctx="kpi_table")
+        tables_union.append(missing_table_dwh_updated)
 
-missing_updated = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
-                                      mapping={"table_name_": kpi_missing_frequency},
-                                      transformation_ctx="clean_procedures")
+    aux_mapping_tables = {f"source_{i + 1}": valor for i, valor in enumerate(tables_union)}
 
+    total_table = spark_data_t.sparkUnion(unionType="ALL",
+                                          mapping=aux_mapping_tables,
+                                          transformation_ctx="terminations_total_table")
 
-total_table = spark_data_t.sparkUnion( unionType="ALL",
-                                      mapping={"source1": missing_updated,
-                                               "source2": kpi_updated},
-                                      transformation_ctx="terminations_total_table")
+    n_result_sql = """
+                   SELECT COUNT(*) AS n
+                   FROM table_name_
+                   WHERE company = 'MHF' \
+                   """
 
+    n_result_table = spark_data_t.sparkSqlQuery(query=n_result_sql,
+                                                mapping={"table_name_": total_table},
+                                                transformation_ctx="clean_procedures")
 
-sql_missing_updated= f'''
+    n_result = n_result_table.toDF().collect()[0]['n']
 
-WITH
-date_limits AS (
-    SELECT
-      min(date) AS min_date,
-      last_day(current_date()) AS max_date
-    FROM mi_tabla
-),
-all_dates AS (
-    SELECT explode(sequence(min_date, max_date, interval 1 day)) AS date
-    FROM date_limits
-),
-sundays AS (
-    SELECT date, 'weekly' AS frequency
-    FROM all_dates
-    WHERE date_format(date, 'u') = 7
-),
-first_of_month AS (
-    SELECT date, 'monthly' AS frequency
-    FROM all_dates
-    WHERE day(date) = 1
-),
-calendar AS (
-    SELECT date, frequency FROM sundays
-    UNION ALL
-    SELECT date, frequency FROM first_of_month
-),
-calendar_ext AS (
-    SELECT date, frequency, month(date) as month, year(date) as year
-    FROM calendar
-),
-companies AS (
-  SELECT 'CDF' AS company UNION ALL
-  SELECT 'CDFSW' UNION ALL
-  SELECT 'MHF - NL' UNION ALL
-  SELECT 'MHF - TO' UNION ALL
-    SELECT 'SCS'
-),
-all_combinations AS (
-    SELECT c.date, c.frequency, c.month, c.year, co.company
-    FROM calendar_ext c
-    CROSS JOIN companies co
-)
-SELECT 
-   a.date,
-   a.frequency,
-   a.month,
-   a.year,
-   a.company,
-   b.value
-FROM all_combinations a
-LEFT JOIN mi_tabla b
- ON a.date = b.date
-AND a.frequency = b.frequency
-AND a.month = b.month
-AND a.year = b.year
-AND a.company = b.company
-ORDER BY a.date, a.frequency, a.company
+    if n_result > 0:
+        companies_for_sql = [company for company in companies_array if company not in ('MHF - NL', 'MHF - TO')]
+        companies_for_sql.append('MHF')
+    else:
+        companies_for_sql = companies_array
 
-
-
-
-'''
-
-final_total_table = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
-                                      mapping={"mi_tabla": total_table},
-                                      transformation_ctx="clean_procedures")
-
-sql_period_time_colum= f'''
-
-WITH
-first_sunday AS (
-  SELECT
-    date_sub(date_trunc('MONTH', current_date()), dayofweek(date_trunc('MONTH', current_date())) - 1 ) AS first_sunday
-),
-params AS (
-  SELECT
-    date_trunc('MONTH', current_date()) AS first_of_month,
-    last_day(current_date()) AS last_of_month,
-    date_trunc('MONTH', add_months(current_date(), -1)) AS first_of_lastmonth
-)
-SELECT
-  t.*,
-  CASE
-    WHEN 
-      t.frequency = 'weekly'
-      AND t.date >= (SELECT first_sunday FROM first_sunday)
-      AND t.date <= (SELECT last_of_month FROM params)
-    THEN CONCAT('week',
-      LEAST(1 + FLOOR(
-        DATEDIFF(t.date, (SELECT first_sunday FROM first_sunday)) / 7
-      ), 5)
+    companies_sql = " UNION ALL\n".join([f"SELECT '{company}' AS company" if i == 0 else f"SELECT '{company}'"
+                                         for i, company in enumerate(companies_for_sql)])
+    sql_missing_updated = f'''
+    
+    WITH
+    date_limits AS (
+        SELECT
+          min(date) AS min_date,
+          last_day(current_date()) AS max_date
+        FROM mi_tabla
+    ),
+    all_dates AS (
+        SELECT explode(sequence(min_date, max_date, interval 1 day)) AS date
+        FROM date_limits
+    ),
+    sundays AS (
+        SELECT date, 'weekly' AS frequency
+        FROM all_dates
+        WHERE date_format(date, 'u') = 7
+    ),
+    first_of_month AS (
+        SELECT date, 'monthly' AS frequency
+        FROM all_dates
+        WHERE day(date) = 1
+    ),
+    calendar AS (
+        SELECT date, frequency FROM sundays
+        UNION ALL
+        SELECT date, frequency FROM first_of_month
+    ),
+    calendar_ext AS (
+        SELECT date, frequency, month(date) as month, year(date) as year
+        FROM calendar
+    ),
+    companies AS (
+      {companies_sql}
+    ),
+    all_combinations AS (
+        SELECT c.date, c.frequency, c.month, c.year, co.company
+        FROM calendar_ext c
+        CROSS JOIN companies co
     )
-    WHEN
-      t.frequency = 'monthly'
-      AND t.date = (SELECT first_of_month FROM params)
-    THEN 'currentmonth'
-    WHEN
-      t.frequency = 'monthly'
-      AND t.date = (SELECT first_of_lastmonth FROM params)
-    THEN 'lastmonth'
-    ELSE NULL
-  END AS time_period
-FROM mi_tabla as t
-ORDER BY t.date, t.frequency, t.company
-;
+    SELECT 
+       a.date,
+       a.frequency,
+       a.month,
+       a.year,
+       a.company,
+       b.value
+    FROM all_combinations a
+    LEFT JOIN mi_tabla b
+     ON a.date = b.date
+    AND a.frequency = b.frequency
+    AND a.month = b.month
+    AND a.year = b.year
+    AND a.company = b.company
+    ORDER BY a.date, a.frequency, a.company
+    
+    
+    
+    
+    '''
 
+    final_total_table = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
+                                                   mapping={"mi_tabla": total_table},
+                                                   transformation_ctx="clean_procedures")
 
+    sql_period_time_colum = f'''
+    
+    WITH
+    first_sunday AS (
+      SELECT
+        date_sub(date_trunc('MONTH', current_date()), dayofweek(date_trunc('MONTH', current_date())) - 1 ) AS first_sunday
+    ),
+    params AS (
+      SELECT
+        date_trunc('MONTH', current_date()) AS first_of_month,
+        last_day(current_date()) AS last_of_month,
+        date_trunc('MONTH', add_months(current_date(), -1)) AS first_of_lastmonth
+    )
+    SELECT
+      t.*,
+      CASE
+          WHEN 
+            t.frequency = 'weekly'
+            AND t.date >= (SELECT first_sunday FROM first_sunday)
+            AND t.date <= (SELECT last_of_month FROM params)
+            AND 1 + FLOOR(DATEDIFF(t.date, (SELECT first_sunday FROM first_sunday)) / 7) <= 5
+          THEN CONCAT('week', 1 + FLOOR(DATEDIFF(t.date, (SELECT first_sunday FROM first_sunday)) / 7))
+        WHEN
+          t.frequency = 'monthly'
+          AND t.date = (SELECT first_of_month FROM params)
+        THEN 'currentmonth'
+        WHEN
+          t.frequency = 'monthly'
+          AND t.date = (SELECT first_of_lastmonth FROM params)
+        THEN 'lastmonth'
+        ELSE NULL
+      END AS time_period
+    FROM mi_tabla as t
+    ORDER BY t.date, t.frequency, t.company
+    ;
+    
+    
+    
+    
+    '''
 
+    period_time_colum_table = spark_data_t.sparkSqlQuery(query=sql_period_time_colum,
+                                                         mapping={"mi_tabla": final_total_table},
+                                                         transformation_ctx="clean_procedures")
 
-'''
-
-period_time_colum_table = spark_data_t.sparkSqlQuery(query=sql_period_time_colum,
-                                      mapping={"mi_tabla": final_total_table},
-                                      transformation_ctx="clean_procedures")
-
-
-get_upload_data = GetAndUploadData(glue_job, {}, {})
-get_upload_data.upload_data_one_file(period_time_colum_table, f"{information['bucket_data']['path']}{information['kpi_table']['kpi_table_name']}", information['bucket_data']['bucket_name'],
-                                     f"{information['kpi_table']['kpi_table_name']}.parquet")
+    get_upload_data = GetAndUploadData(glue_job, {}, {})
+    get_upload_data.upload_data_one_file(period_time_colum_table,
+                                         f"{information['bucket_data']['path']}{information['kpi_table']['kpi_table_name']}",
+                                         information['bucket_data']['bucket_name'],
+                                         f"{information['kpi_table']['kpi_table_name']}.parquet")
