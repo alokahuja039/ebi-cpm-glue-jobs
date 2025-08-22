@@ -118,7 +118,9 @@ for information in arr_info:
     kpi_table = glueContext.create_dynamic_frame.from_catalog(database=information['kpi_table']['schema'],
                                                               table_name=information['kpi_table']['kpi_table_name'],
                                                               transformation_ctx="kpi_table")
-    tables_union = []
+
+
+    total_table = kpi_table
 
     sql_kpi_updated = f'''
 
@@ -134,67 +136,63 @@ for information in arr_info:
     kpi_updated = spark_data_t.sparkSqlQuery(query=sql_kpi_updated,
                                              mapping={"table_name_": kpi_table},
                                              transformation_ctx="clean_procedures")
-    tables_union.append(kpi_updated)
 
-    if information.get('missing_table'):
-        print(f"Antes de missing_table table = {information['missing_table']['kpi_table_name']}")
-        kpi_missing_frequency = glueContext.create_dynamic_frame.from_catalog(
-            database=information['missing_table']['schema'], table_name=information['missing_table']['kpi_table_name'],
-            transformation_ctx="kpi_table_core")
+    for table in information['tables']:
+        if table.get('missing_table'):
+            print(f"Antes de missing_table table = {information['missing_table']['kpi_table_name']}")
+            kpi_missing_frequency = glueContext.create_dynamic_frame.from_catalog(
+                database=information['missing_table']['schema'], table_name=information['missing_table']['kpi_table_name'],
+                transformation_ctx="kpi_table_core")
 
-        sql_missing_updated = f'''
+            sql_missing_updated = f'''
+    
+            select date,
+                   value,
+                   company,
+                   '{information["missing_table"]["frequency"]}' as frequency,
+                    year(date) AS year,
+                    month(date) AS month       
+                from table_name_ 
+            '''
 
-        select date,
-               value,
-               company,
-               '{information["missing_table"]["frequency"]}' as frequency,
-                year(date) AS year,
-                month(date) AS month       
-            from table_name_ 
-        '''
+            table_to_add = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
+                                                         mapping={"table_name_": kpi_missing_frequency},
+                                                         transformation_ctx="clean_procedures")
 
-        missing_updated = spark_data_t.sparkSqlQuery(query=sql_missing_updated,
-                                                     mapping={"table_name_": kpi_missing_frequency},
-                                                     transformation_ctx="clean_procedures")
 
-        tables_union.append(missing_updated)
 
-    if information.get('missing_table_dwh'):
-        print(f"Antes de missing_table_dwh table = {information['missing_table_dwh']['query']}")
+        elif table.get('missing_table_dwh'):
+            print(f"Antes de missing_table_dwh table = {information['missing_table_dwh']['query']}")
 
-        aux_mapping_2 = {key: table_mapping[key] for key in information['missing_table_dwh']['data_source']}
-        missing_table_dwh = spark_data_t.sparkSqlQuery(query=information['missing_table_dwh']['query'],
-                                                       mapping=aux_mapping_2,
-                                                       transformation_ctx="kpi_table")
-        del aux_mapping_2
-        print(f"Antes de missing_table_dwh_sql = {information['missing_table_dwh']['query']}")
-        missing_table_dwh_sql = f'''
-                        
-                        select date,
-                               value,
-                               company,
-                               '{information["missing_table_dwh"]["frequency"]}' as frequency,
-                                year(date) AS year,
-                                month(date) AS month   
-                            from table_name_ 
-                            where frequency = '{information['missing_table_dwh']['frequency']}'
-                        '''
+            aux_mapping_2 = {key: table_mapping[key] for key in information['missing_table_dwh']['data_source']}
+            missing_table_dwh = spark_data_t.sparkSqlQuery(query=information['missing_table_dwh']['query'],
+                                                           mapping=aux_mapping_2,
+                                                           transformation_ctx="kpi_table")
+            del aux_mapping_2
+            print(f"Antes de missing_table_dwh_sql = {information['missing_table_dwh']['query']}")
+            missing_table_dwh_sql = f'''
+                            
+                            select date,
+                                   value,
+                                   company,
+                                   '{information["missing_table_dwh"]["frequency"]}' as frequency,
+                                    year(date) AS year,
+                                    month(date) AS month   
+                                from table_name_ 
+                                where frequency = '{information['missing_table_dwh']['frequency']}'
+                            '''
 
-        missing_table_dwh_updated = spark_data_t.sparkSqlQuery(query=missing_table_dwh_sql,
-                                                               mapping={"table_name_": missing_table_dwh},
-                                                               transformation_ctx="kpi_table")
-        tables_union.append(missing_table_dwh_updated)
-    total_table = kpi_updated
-    if len(tables_union) >= 2:
+            table_to_add = spark_data_t.sparkSqlQuery(query=missing_table_dwh_sql,
+                                                                   mapping={"table_name_": missing_table_dwh},
+                                                                   transformation_ctx="kpi_table")
+        else:
+            raise Exception('There is no data source')
+
         total_table = spark_data_t.sparkUnion(unionType="ALL",
-                                              mapping={"source1": tables_union[0],
-                                                       "source2": tables_union[1]},
+                                              mapping={"source1": total_table,
+                                                       "source2": table_to_add},
                                               transformation_ctx="terminations_total_table")
-        if len(tables_union) > 2:
-            total_table = spark_data_t.sparkUnion(unionType="ALL",
-                                                  mapping={"source1": total_table,
-                                                           "source2": tables_union[2]},
-                                                  transformation_ctx="terminations_total_table")
+
 
     print(f"Antes de COUNT = ")
     n_result_sql = """
