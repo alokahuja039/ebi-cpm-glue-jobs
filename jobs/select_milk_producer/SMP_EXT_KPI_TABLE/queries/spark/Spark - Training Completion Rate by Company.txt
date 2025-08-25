@@ -69,7 +69,7 @@ total_counts AS
 SELECT
     month_start AS date,
     individual_user_worksite as company,
-    (CAST(success AS DOUBLE) / CAST(total AS DOUBLE)) * 100 AS value,
+    (CAST(success AS DOUBLE) / CAST(total AS DOUBLE)) AS value,
     success,
     total
 FROM

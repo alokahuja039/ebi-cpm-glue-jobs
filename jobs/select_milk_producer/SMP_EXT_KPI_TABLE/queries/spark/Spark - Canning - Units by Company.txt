@@ -14,7 +14,7 @@ WITH kpi_counts_types_week AS
 ) 
 SELECT
     date_format(semana_inicio, 'yyyy-MM-dd') as date,
-    SUM(total_eaches_produced)/SUM(total_scheduled_eaches)*100 as value,
+    SUM(total_eaches_produced)/SUM(total_scheduled_eaches) as value,
     SUM(total_eaches_produced) AS total_eaches_produced,
     SUM(total_scheduled_eaches) AS total_scheduled_eaches,
     company
