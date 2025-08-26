@@ -1,7 +1,7 @@
 WITH kpi_counts_types_week AS 
 (
    SELECT
-     date_add(date_trunc('week', production_date), -1) semana_inicio
+     date_add(date_trunc('week', date_add(production_date, 1)), -1) semana_inicio
    , routing_no
    , SUM(total_eaches_produced) total_eaches_produced
    , SUM(scheduled_eaches_per_day) total_scheduled_eaches
@@ -9,8 +9,8 @@ WITH kpi_counts_types_week AS
    , company
    FROM
      kpi_counts_types
-   GROUP BY date_add(date_trunc('week', production_date), -1), routing_no , company
-   ORDER BY date_add(date_trunc('week', production_date), -1) ASC, routing_no ASC , company
+   GROUP BY date_add(date_trunc('week', date_add(production_date, 1)), -1), routing_no , company
+   ORDER BY date_add(date_trunc('week', date_add(production_date, 1)), -1) ASC, routing_no ASC , company
 ) 
 SELECT
     date_format(semana_inicio, 'yyyy-MM-dd') as date,

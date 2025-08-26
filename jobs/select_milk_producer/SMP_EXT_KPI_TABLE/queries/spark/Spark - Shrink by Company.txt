@@ -1,5 +1,5 @@
 SELECT 
-    date_format(date_add(date_trunc('week', start_date), -1),'yyyy-MM-dd') as date,
+    date_format(date_add(date_trunc('week', date_add(start_date, 1)), -1),'yyyy-MM-dd') as date,
     company,
     sum(outputQty) as outputQty,
     sum(consumptionQty) as consumptionQty,
@@ -11,6 +11,6 @@ FROM
     pounds_in_out_daily
 WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
 GROUP BY 
-    date_add(date_trunc('week', start_date), -1),company
+    date_add(date_trunc('week', date_add(start_date, 1)), -1),company
 ORDER BY 
-    date_add(date_trunc('week', start_date), -1),company
+    date_add(date_trunc('week', date_add(start_date, 1)), -1),company
