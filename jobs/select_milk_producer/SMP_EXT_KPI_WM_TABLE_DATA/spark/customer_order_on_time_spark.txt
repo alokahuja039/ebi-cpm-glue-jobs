@@ -1,0 +1,52 @@
+WITH kpi_monthly AS
+(
+SELECT
+    date_format(date_trunc('month', invoice_date), 'yyyy-MM-dd') AS date,
+    (sum(shipments_on_time)/cast(sum(shipments_on_time)+sum(shipments_late) as double)) as value,
+    company,
+    'monthly' AS frequency,
+    EXTRACT(month FROM invoice_date) AS month,
+    EXTRACT(year FROM invoice_date) AS year
+FROM
+    sales_shipments_daily
+GROUP BY 
+    date_trunc('month', invoice_date), 
+    company,
+    EXTRACT(month FROM invoice_date),
+    EXTRACT(year FROM invoice_date)
+), kpi_weekly AS
+(
+SELECT
+    date_format(date_add(date_trunc('week', date_add(invoice_date, 1)), -1), 'yyyy-MM-dd') as date, 
+    (sum(shipments_on_time)/cast(sum(shipments_on_time)+sum(shipments_late) as double)) as value,
+    company,
+    'weekly' AS frequency,
+    EXTRACT(month FROM date_add(date_trunc('week', date_add(invoice_date, 1)), -1)) AS month,
+    EXTRACT(year FROM date_add(date_trunc('week', date_add(invoice_date, 1)), -1)) AS year
+FROM
+    sales_shipments_daily
+GROUP BY 
+    date_add(date_trunc('week', date_add(invoice_date, 1)), -1), 
+    company,
+    EXTRACT(month FROM date_add(date_trunc('week', date_add(invoice_date, 1)), -1)),
+    EXTRACT(year FROM date_add(date_trunc('week', date_add(invoice_date, 1)), -1))
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    company, year, month, frequency, date;

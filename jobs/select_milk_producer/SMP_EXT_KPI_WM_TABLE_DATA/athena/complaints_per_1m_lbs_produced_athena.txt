@@ -1,0 +1,52 @@
+WITH kpi_monthly AS
+(
+SELECT
+    date_format(date_trunc('month', production_date),'%Y-%m-%d') AS date,
+    SUM(complaints)/SUM(pounds_in_1m) AS value,
+    company,
+    'monthly' AS frequency,
+    EXTRACT(month FROM production_date) AS month,
+    EXTRACT(year FROM production_date) AS year
+FROM
+    pounds_in_1M_and_complaints
+GROUP BY 
+    date_trunc('month', production_date), 
+    company,
+    EXTRACT(month FROM production_date),
+    EXTRACT(year FROM production_date)
+), kpi_weekly AS
+(
+SELECT
+    date_format(date_add('day',-1, date_trunc('week', date_add('day',1, production_date))), '%Y-%m-%d') AS date,
+    SUM(complaints)/SUM(pounds_in_1m) AS value,
+    company,
+    'weekly' AS frequency,
+    EXTRACT(month FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))) AS month,
+    EXTRACT(year FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))) AS year
+FROM
+    pounds_in_1M_and_complaints
+GROUP BY 
+    date_add('day',-1, date_trunc('week', date_add('day',1, production_date))), 
+    company,
+    EXTRACT(month FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))),
+    EXTRACT(year FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date))))
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    company, year, month, frequency, date;

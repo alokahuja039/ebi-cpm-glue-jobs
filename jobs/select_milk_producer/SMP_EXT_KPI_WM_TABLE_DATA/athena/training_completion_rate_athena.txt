@@ -1,0 +1,164 @@
+WITH week_set as (
+    SELECT  DATE(DATE_ADD('day', -1, DATE_TRUNC('week', MIN(training_start_date)))) AS first_of_week
+    FROM courses_historical_compress 
+), month_set as (
+    SELECT  DATE(DATE_TRUNC('month', MIN(training_start_date))) AS first_of_month
+    FROM courses_historical_compress 
+), week_series as
+(
+    SELECT
+        date_add('week', n, first_of_week) AS week_start,
+        date_add('week', n + 1, first_of_week) AS week_end
+    FROM
+        week_set
+    CROSS JOIN
+        UNNEST(sequence(0, date_diff('week', first_of_week, CURRENT_DATE))) AS t(n)
+), month_series AS
+(
+    SELECT
+        date_add('month', n, first_of_month) AS month_start,
+        date_add('month', n + 1, first_of_month) AS month_end
+    FROM
+        month_set
+    CROSS JOIN
+        UNNEST(sequence(0, date_diff('month', first_of_month, CURRENT_DATE))) AS t(n)
+), courser_per_individual_company AS 
+(
+    SELECT
+      TRIM(company_name) AS individual_user_worksite,
+      ch.*
+    FROM
+      courses_historical_compress ch
+    CROSS JOIN UNNEST(split(company, ',')) AS t(company_name)
+), ids_for_the_period_week as 
+(
+    SELECT
+        ms.week_start,
+        e.individual_user_worksite,
+        e.student_key
+    FROM
+        week_series ms
+    LEFT JOIN
+        courser_per_individual_company e ON (e.training_end_date < ms.week_end  AND e.training_start_date >= ms.week_start and e.training_start_date < ms.week_end)
+    GROUP BY
+        ms.week_start, e.individual_user_worksite, e.student_key
+), ids_for_the_period_month as 
+(
+    SELECT
+        ms.month_start,
+        e.individual_user_worksite,
+        e.student_key
+    FROM
+        month_series ms
+    LEFT JOIN
+        courser_per_individual_company e ON (e.training_end_date < ms.month_end  AND e.training_start_date >= ms.month_start and e.training_start_date < ms.month_end)
+    GROUP BY
+        ms.month_start, e.individual_user_worksite, e.student_key
+),total_counts_month AS
+(
+    SELECT
+        ms.month_start,date_add('month', 1, ms.month_start) AS month_end,
+        e.individual_user_worksite,
+        COUNT(
+            CASE
+                WHEN e.training_start_date >= ms.month_start
+                 AND e.training_start_date < ms.month_end
+                 AND e.user_score >= e.passing_score
+                THEN 1
+            END
+        ) AS success,
+        COUNT(
+            CASE
+                WHEN (
+                    (e.training_start_date >= ms.month_start OR
+                    (e.training_start_date IS NULL AND e.student_key IN (SELECT student_key FROM ids_for_the_period_month idp WHERE idp.month_start = ms.month_start and idp.individual_user_worksite = e.individual_user_worksite )))
+                    AND (e.training_start_date < ms.month_end OR e.training_start_date IS NULL)
+                )
+                THEN 1
+            END
+        ) AS total
+    FROM
+        month_series ms
+    LEFT JOIN
+        courser_per_individual_company e ON (e.training_end_date < ms.month_end OR e.training_end_date IS NULL)
+    GROUP BY
+        ms.month_start, e.individual_user_worksite
+), total_counts_week AS
+(
+    SELECT
+        ms.week_start,date_add('week', 1, ms.week_start) AS week_end,
+        e.individual_user_worksite,
+        COUNT(
+            CASE
+                WHEN e.training_start_date >= ms.week_start
+                 AND e.training_start_date < ms.week_end
+                 AND e.user_score >= e.passing_score
+                THEN 1
+            END
+        ) AS success,
+        COUNT(
+            CASE
+                WHEN (
+                    (e.training_start_date >= ms.week_start OR
+                    (e.training_start_date IS NULL AND e.student_key IN (SELECT student_key FROM ids_for_the_period_week idp WHERE idp.week_start = ms.week_start and idp.individual_user_worksite = e.individual_user_worksite )))
+                    AND (e.training_start_date < ms.week_end OR e.training_start_date IS NULL)
+                )
+                THEN 1
+            END
+        ) AS total
+    FROM
+        week_series ms
+    LEFT JOIN
+        courser_per_individual_company e ON (e.training_end_date < ms.week_end OR e.training_end_date IS NULL)
+    GROUP BY
+        ms.week_start, e.individual_user_worksite
+), kpi_monthly as
+(
+SELECT
+    month_start AS date,
+    individual_user_worksite as company,
+    (CAST(success AS DOUBLE) / CAST(total AS DOUBLE)) AS value,
+    'monthly' AS frequency,
+    EXTRACT(month FROM month_start) as month,
+    EXTRACT(year FROM month_start) as year
+FROM
+    total_counts_month
+WHERE
+    total > 0
+ORDER BY
+    month_start, individual_user_worksite
+), kpi_weekly as
+(
+SELECT
+    week_start AS date,
+    individual_user_worksite as company,
+    (CAST(success AS DOUBLE) / CAST(total AS DOUBLE)) AS value,
+    'weekly' AS frequency,
+    EXTRACT(month FROM week_start) as month,
+    EXTRACT(year FROM week_start) as year
+FROM
+    total_counts_week
+WHERE
+    total > 0
+ORDER BY
+    week_start, individual_user_worksite
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    year desc, month desc, frequency , date desc, company;

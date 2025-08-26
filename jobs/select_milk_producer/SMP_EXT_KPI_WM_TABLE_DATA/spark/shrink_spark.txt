@@ -1,0 +1,62 @@
+WITH kpi_monthly AS
+(
+SELECT
+    date_format(date_trunc('month', start_date), 'yyyy-MM-dd') AS date,
+    CASE
+        WHEN sum(consumptionQty) != 0  THEN 1 - sum(outputQty)/sum(consumptionQty) 
+        ELSE 0
+    END as value,
+    company,
+    'monthly' AS frequency,
+    EXTRACT(month FROM start_date) AS month,
+    EXTRACT(year FROM start_date) AS year
+FROM
+    pounds_in_out_daily
+WHERE 
+    routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
+GROUP BY 
+    date_trunc('month', start_date), 
+    company,
+    EXTRACT(month FROM start_date),
+    EXTRACT(year FROM start_date)
+), kpi_weekly AS
+(
+SELECT
+    date_format(date_add(date_trunc('week', date_add(start_date, 1)), -1), 'yyyy-MM-dd') as date, 
+    CASE
+        WHEN sum(consumptionQty) != 0  THEN 1 - sum(outputQty)/sum(consumptionQty) 
+        ELSE 0
+    END as value,
+    company,
+    'weekly' AS frequency,
+    EXTRACT(month FROM date_add(date_trunc('week', date_add(start_date, 1)), -1)) AS month,
+    EXTRACT(year FROM date_add(date_trunc('week', date_add(start_date, 1)), -1)) AS year
+FROM
+    pounds_in_out_daily
+WHERE 
+    routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
+GROUP BY 
+    date_add(date_trunc('week', date_add(start_date, 1)), -1), 
+    company,
+    EXTRACT(month FROM date_add(date_trunc('week', date_add(start_date, 1)), -1)),
+    EXTRACT(year FROM date_add(date_trunc('week', date_add(start_date, 1)), -1))
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    company, year, month, frequency, date;

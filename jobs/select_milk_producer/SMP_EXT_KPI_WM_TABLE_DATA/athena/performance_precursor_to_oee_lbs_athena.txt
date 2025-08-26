@@ -1,0 +1,58 @@
+WITH kpi_monthly as
+(
+    SELECT 
+        date_format(date_trunc('month',production_date),'%Y-%m-%d') as date,
+        company,
+        CASE
+            WHEN sum(max_output) != 0  THEN (sum(net_production)/sum(max_output))
+            ELSE 0
+        END as value,
+        'monthly' AS frequency,
+        EXTRACT(month FROM production_date) AS month,
+        EXTRACT(year FROM production_date) AS year
+    FROM
+        production_target_daily where routing_no in ('PLOW','PRESTON','PLOUGH','AGG','NL-LARGE PACK','NL-SMALL PACK BLEND','AIR','RIB','TO-LARGE PACK')
+    GROUP BY 
+        date_trunc('month',production_date),
+        company,
+        EXTRACT(month FROM production_date),
+        EXTRACT(year FROM production_date)
+), kpi_weekly as
+(
+    SELECT 
+        date_format(date_add('day',-1, date_trunc('week', date_add('day',1, production_date))), '%Y-%m-%d') as date,
+        company,
+        CASE
+            WHEN sum(max_output) != 0  THEN (sum(net_production)/sum(max_output))
+            ELSE 0
+        END as value,
+        'weekly' AS frequency,
+        EXTRACT(month FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))) AS month,
+        EXTRACT(year FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))) AS year
+    FROM
+        production_target_daily where routing_no in ('PLOW','PRESTON','PLOUGH','AGG','NL-LARGE PACK','NL-SMALL PACK BLEND','AIR','RIB','TO-LARGE PACK')
+    GROUP BY 
+        date_add('day',-1, date_trunc('week', date_add('day',1, production_date))),
+        company,
+        EXTRACT(month FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))),
+        EXTRACT(year FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date))))
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    company, year, month, frequency, date;
