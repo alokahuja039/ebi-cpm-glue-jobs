@@ -355,7 +355,7 @@ for information in arr_info:
     sql_goals_added = f'''
 
     WITH desired_kpi AS (
-        SELECT kpi_name
+        SELECT kpi_name, production_line
         FROM kpi_map
         WHERE table_name = '{information['kpi_table']['kpi_table_name']}'
     ),
@@ -365,7 +365,7 @@ for information in arr_info:
         FROM goals g
         INNER JOIN desired_kpi k
             ON g.kpi_name = k.kpi_name
-        WHERE LOWER(g.production_line) LIKE '%location_summary%'
+           AND LOWER(g.production_line) = LOWER(k.production_line)
     )
     
     SELECT
