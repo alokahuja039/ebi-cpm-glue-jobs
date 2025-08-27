@@ -10,7 +10,7 @@ week_series AS (
     DATE_ADD(week_start, 7) AS week_end
     FROM (
         SELECT EXPLODE(SEQUENCE(first_of_week, CURRENT_DATE(), INTERVAL 7 DAY)) AS week_start
-        FROM week_set
+        FROM date_set
     )
 )
 
