@@ -46,7 +46,7 @@ SELECT
     date_format(mes_inicio,'yyyy-MM-dd') as date,
     company,
     SUM(total_eaches_produced)/SUM(total_scheduled_eaches) as value,
-    'month' AS frequency,
+    'monthly' AS frequency,
     EXTRACT(month FROM mes_inicio) AS month,
     EXTRACT(year FROM mes_inicio) AS year
 FROM 
