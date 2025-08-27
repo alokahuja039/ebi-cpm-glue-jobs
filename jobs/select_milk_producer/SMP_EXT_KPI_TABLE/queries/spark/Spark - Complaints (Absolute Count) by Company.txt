@@ -48,5 +48,4 @@ LEFT JOIN (
     WHERE c.company in ('MHF','MHF - NL','MHF - TO')
     GROUP BY c.date
 ) as mhf on c.date=mhf.date
-WHERE company in ('MHF','MHF - NL','MHF - TO')
 ORDER BY date desc
