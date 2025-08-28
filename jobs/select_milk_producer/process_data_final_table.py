@@ -392,7 +392,8 @@ for information in arr_info:
     format_and_decimal_sql= f"""
     SELECT 
         LOWER(unit_of_measurement) AS unit_of_measurement, 
-        n_decimals
+        n_decimals,
+        type_op
     FROM kpi_format
     WHERE table_name = '{information['kpi_table']['kpi_table_name']}'
     LIMIT 1
@@ -464,8 +465,53 @@ for information in arr_info:
                                                             "main_table_with_goals": goals_added_table },
                                                    transformation_ctx="clean_procedures")
 
+
+    value_expr = """
+    CASE
+                WHEN mt.time_period = 'currentmonth'
+                     AND mt.value IS NULL
+                     AND (SELECT type_op FROM type_selection) = 'sum'
+                THEN ws.weeks_sum
+                ELSE mt.value
+            END AS value
+        """
+
+    select_parts = []
+
+    for col in columns:
+        if col == "value":
+            select_parts.append(value_expr)
+        else:
+            select_parts.append(f'mt.{col}')
+
+    final_select = ',\n    '.join(select_parts)
+
+    sql_format = f'''
+        WITH 
+        weekly_sums AS (
+            SELECT 
+                company,
+                SUM(value) AS weeks_sum
+            FROM main_table_formatted
+            WHERE time_period IN ('week1', 'week2', 'week3', 'week4', 'week5')
+            GROUP BY company
+        )
+        
+        SELECT
+            {final_select}
+        FROM main_table_formatted mt
+        LEFT JOIN weekly_sums ws
+          ON mt.company = ws.company
+    '''
+
+    formated_sum_val_table = spark_data_t.sparkSqlQuery(query=sql_format,
+                                                   mapping={"type_selection": format_and_decimal_table,
+                                                            "main_table_formatted": formated_table },
+                                                   transformation_ctx="clean_procedures")
+
+
     get_upload_data = GetAndUploadData(glue_job, {}, {})
-    get_upload_data.upload_data_one_file(formated_table,
+    get_upload_data.upload_data_one_file(formated_sum_val_table,
                                          f"{information['bucket_data']['path']}{information['kpi_table']['kpi_table_name']}",
                                          information['bucket_data']['bucket_name'],
                                          f"{information['kpi_table']['kpi_table_name']}.parquet")
