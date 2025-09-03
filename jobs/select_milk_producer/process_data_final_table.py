@@ -472,6 +472,12 @@ for information in arr_info:
                      AND mt.value IS NULL
                      AND (SELECT type_op FROM type_selection) = 'sum'
                 THEN ws.weeks_sum
+                
+                    WHEN mt.time_period = 'currentmonth'
+                     AND mt.value IS NULL
+                     AND (SELECT type_op FROM type_selection) = 'division'
+                THEN ws.weeks_avg
+    
                 ELSE mt.value
             END AS value
         """
@@ -491,7 +497,8 @@ for information in arr_info:
         weekly_sums AS (
             SELECT 
                 company,
-                SUM(value) AS weeks_sum
+                SUM(value) AS weeks_sum,
+                AVG(value) AS weeks_avg
             FROM main_table_formatted
             WHERE time_period IN ('week1', 'week2', 'week3', 'week4', 'week5')
             GROUP BY company
@@ -508,7 +515,41 @@ for information in arr_info:
                                                    mapping={"type_selection": format_and_decimal_table,
                                                             "main_table_formatted": formated_table },
                                                    transformation_ctx="clean_procedures")
+    if information['kpi_table']['kpi_table_name'] in ['employee_turnover_rate_company', 'employee_retention_rate_company']:
 
+        value_expr = """
+            CASE 
+                WHEN mt.time_period IN ('week1','week2','week3','week4','week5')
+                THEN
+                    COALESCE(
+                        MAX(CASE WHEN mt.time_period = 'currentmonth' THEN mt.value END) 
+                            OVER (PARTITION BY mt.company),
+                        mt.value  
+                    )
+                ELSE mt.value
+            END AS value
+            """
+
+
+        select_parts = []
+
+        for col in columns:
+            if col == "value":
+                select_parts.append(value_expr)
+            else:
+                select_parts.append(f'mt.{col}')
+
+        final_select = ',\n    '.join(select_parts)
+
+
+        sql_format = f'''
+            SELECT {final_select}
+            FROM main_table_formatted mt
+        '''
+        formated_sum_val_table = spark_data_t.sparkSqlQuery(query=sql_format,
+                                                            mapping={
+                                                                     "main_table_formatted": formated_table},
+                                                            transformation_ctx="clean_procedures")
 
     get_upload_data = GetAndUploadData(glue_job, {}, {})
     get_upload_data.upload_data_one_file(formated_sum_val_table,
