@@ -50,7 +50,7 @@ total_counts AS
 SELECT 
     month_start as date,
     CASE WHEN total_employee_init_date > 0 
-    THEN ( (CAST(total_employee_end_month AS double) - CAST(new_hires AS double)) / CAST(total_employee_init_date AS double) ) * 100 
+    THEN ( (CAST(total_employee_end_month AS double) - CAST(new_hires AS double)) / CAST(total_employee_init_date AS double) ) 
     ELSE 0 END AS value,
     new_hires,
     total_employee_end_month,

@@ -1,5 +1,5 @@
 SELECT 
-    date_format(date_add(date_trunc('week', production_date), -1), 'yyyy-MM-dd') AS date,
+    date_format(date_add(date_trunc('week', date_add(production_date, 1)), -1), 'yyyy-MM-dd') AS date,
     SUM(pounds)/SUM(labor_hours) AS value,
     company,
     SUM(labor_hours) AS labor_hour,
@@ -8,5 +8,5 @@ SELECT
 FROM 
     labor_and_pounds_per_day
 WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
-GROUP BY date_add(date_trunc('week', production_date), -1), company
-ORDER BY date_add(date_trunc('week', production_date), -1), company
+GROUP BY date_add(date_trunc('week', date_add(production_date, 1)), -1), company
+ORDER BY date_add(date_trunc('week', date_add(production_date, 1)), -1), company

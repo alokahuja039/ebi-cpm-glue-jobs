@@ -47,7 +47,7 @@ total_counts AS
 ) 
 SELECT 
     month_start AS date,
-    (CAST(total_employees_terminated AS DOUBLE) / ( (CAST(total_employees_init_date AS DOUBLE) + CAST(total_employees_end_date AS DOUBLE)) / 2.0))*100 AS value,
+    (CAST(total_employees_terminated AS DOUBLE) / ( (CAST(total_employees_init_date AS DOUBLE) + CAST(total_employees_end_date AS DOUBLE)) / 2.0)) AS value,
     total_employees_terminated,
     total_employees_init_date,
     total_employees_end_date 

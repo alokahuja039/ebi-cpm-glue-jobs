@@ -1,11 +1,11 @@
 SELECT 
-    date_format(date_add(date_trunc('week', invoice_date), -1),'yyyy-MM-dd') as date,
+    date_format(date_add(date_trunc('week', date_add(invoice_date, 1)), -1),'yyyy-MM-dd') as date,
     (sum(shipments_on_time)/cast(sum(shipments_on_time)+sum(shipments_late) as double)) as value,
     sum(shipments_on_time) as shipments_on_time,
     sum(shipments_late) as shipments_late
 FROM 
     sales_shipments_daily
 GROUP BY
-    date_add(date_trunc('week', invoice_date), -1)
+    date_add(date_trunc('week', date_add(invoice_date, 1)), -1)
 ORDER BY
-    date_add(date_trunc('week', invoice_date), -1)
+    date_add(date_trunc('week', date_add(invoice_date, 1)), -1)

@@ -17,7 +17,7 @@ company,
     	company, production_date
 )
 SELECT 
-    date_format(date_add(date_trunc('week', production_date), -1),'yyyy-MM-dd') as date, 
+    date_format(date_add(date_trunc('week', date_add(production_date, 1)), -1), 'yyyy-MM-dd') as date, 
     (sum(run_time_hours)/sum(calendar_time)) as value,
     company,
     sum(run_time_minutes) as run_time_minutes,
@@ -28,6 +28,6 @@ SELECT
 FROM 
     kpi_asset_ut_by_faci
 GROUP BY
-    date_add(date_trunc('week', production_date), -1),company
+    date_add(date_trunc('week', date_add(production_date, 1)), -1),company
 ORDER BY
-    date_add(date_trunc('week', production_date), -1),company
+    date_add(date_trunc('week', date_add(production_date, 1)), -1),company

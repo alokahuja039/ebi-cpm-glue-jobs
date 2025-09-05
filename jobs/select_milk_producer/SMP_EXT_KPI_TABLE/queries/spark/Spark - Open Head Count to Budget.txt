@@ -6,15 +6,12 @@ WITH date_set AS
 
 week_series AS (
     SELECT
-        DATE_ADD(first_of_week, n * 7) AS week_start,
-        DATE_ADD(first_of_week, (n * 7) + 6) AS week_end
-    FROM
-        date_set
-    CROSS JOIN (
-        SELECT SEQUENCE(0, CAST(DATEDIFF(CURRENT_DATE(), first_of_week) / 7 AS INT)) AS seq
+    week_start,
+    DATE_ADD(week_start, 7) AS week_end
+    FROM (
+        SELECT EXPLODE(SEQUENCE(first_of_week, CURRENT_DATE(), INTERVAL 7 DAY)) AS week_start
         FROM date_set
-    ) AS seq_table
-    LATERAL VIEW EXPLODE(seq_table.seq) AS n
+    )
 )
 
 SELECT 
