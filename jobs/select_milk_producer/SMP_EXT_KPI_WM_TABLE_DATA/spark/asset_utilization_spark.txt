@@ -1,0 +1,69 @@
+WITH kpi_asset_ut_by_faci AS 
+(
+    SELECT
+company,
+        production_date ,
+        sum(run_time_minutes) as run_time_minutes ,
+        sum(labor_minutes) as labor_minutes ,
+        sum(run_time_hours) as run_time_hours ,
+        sum(labor_hours) as labor_hours ,
+        sum(calendar_time) as calendar_time
+    FROM 
+        production_time_sum
+    WHERE routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
+    GROUP BY 
+    	company, production_date
+    ORDER BY 
+    	company, production_date
+), kpi_weekly as
+(
+SELECT 
+    date_format(date_add(date_trunc('week', date_add(production_date, 1)), -1), 'yyyy-MM-dd') as date, 
+    (sum(run_time_hours)/sum(calendar_time)) as value,
+    company,
+    'weekly' AS frequency,
+    EXTRACT(month FROM date_add(date_trunc('week', date_add(production_date, 1)), -1)) AS month,
+    EXTRACT(year FROM date_add(date_trunc('week', date_add(production_date, 1)), -1)) AS year
+FROM 
+    kpi_asset_ut_by_faci
+GROUP BY
+    date_add(date_trunc('week', date_add(production_date, 1)), -1),
+    company,
+    EXTRACT(month FROM date_add(date_trunc('week', date_add(production_date, 1)), -1)),
+    EXTRACT(year FROM date_add(date_trunc('week', date_add(production_date, 1)), -1))
+), kpi_monthly as
+(
+SELECT 
+    date_format(date_trunc('month', production_date),'yyyy-MM-dd') as date, 
+    (sum(run_time_hours)/sum(calendar_time)) as value,
+    company,
+    'monthly' AS frequency,
+    EXTRACT(month FROM production_date) AS month,
+    EXTRACT(year FROM production_date) AS year
+FROM 
+    kpi_asset_ut_by_faci
+GROUP BY
+    date_trunc('month', production_date),
+    company,
+    EXTRACT(month FROM production_date),
+    EXTRACT(year FROM production_date)
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    company, year, month, frequency, date;

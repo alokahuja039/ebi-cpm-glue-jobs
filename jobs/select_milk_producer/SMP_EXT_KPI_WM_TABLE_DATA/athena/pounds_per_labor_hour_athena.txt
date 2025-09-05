@@ -1,0 +1,56 @@
+WITH kpi_monthly as
+(
+    SELECT 
+        date_format(date_trunc('month',production_date),'%Y-%m-%d') AS date,
+        SUM(pounds)/SUM(labor_hours) AS value,
+        company,
+        'monthly' AS frequency,
+        EXTRACT(month FROM production_date) AS month,
+        EXTRACT(year FROM production_date) AS year
+    FROM 
+        labor_and_pounds_per_day
+    WHERE 
+        routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
+    GROUP BY 
+        date_trunc('month',production_date), 
+        company,
+        EXTRACT(month FROM production_date),
+        EXTRACT(year FROM production_date)
+), kpi_weekly as
+(
+    SELECT 
+        date_format(date_add('day',-1, date_trunc('week', date_add('day',1, production_date))), '%Y-%m-%d') as date,
+        SUM(pounds)/SUM(labor_hours) AS value,
+        company,
+        'weekly' AS frequency,
+        EXTRACT(month FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))) AS month,
+        EXTRACT(year FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))) AS year
+    FROM 
+        labor_and_pounds_per_day
+    WHERE 
+        routing_no not in ('CONTRACT BLENDING MH','NL-REBAG','NL-RELABEL','PILOTPROC','PLASMA','REBAG','RELABEL','TO-REBAG')
+    GROUP BY 
+        date_add('day',-1, date_trunc('week', date_add('day',1, production_date))), 
+        company,
+        EXTRACT(month FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date)))),
+        EXTRACT(year FROM date_add('day',-1, date_trunc('week', date_add('day',1, production_date))))
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    company, year, month, frequency, date;

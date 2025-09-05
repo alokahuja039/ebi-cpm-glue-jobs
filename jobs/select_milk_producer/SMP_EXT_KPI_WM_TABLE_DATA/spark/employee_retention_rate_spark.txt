@@ -1,0 +1,130 @@
+WITH week_set as (
+    SELECT DATE_ADD(DATE_TRUNC('week', MIN(hire_date)), -1) AS first_of_week
+    FROM active_employee_compress
+), month_set as (
+    SELECT DATE_TRUNC('month', MIN(hire_date)) AS first_of_month
+    FROM active_employee_compress
+), week_series as
+(
+    SELECT
+    week_start,
+    DATE_ADD(week_start, 7) AS week_end
+    FROM (
+        SELECT EXPLODE(SEQUENCE(first_of_week, CURRENT_DATE(), INTERVAL 7 DAY)) AS week_start
+        FROM week_set
+    )
+), month_series AS
+(
+    SELECT
+        month_start,
+        add_months(month_start, 1) AS month_end
+    FROM (
+        SELECT explode(sequence(first_of_month, current_date(), interval 1 month)) AS month_start
+        FROM month_set
+    )
+),total_counts_week AS 
+(
+    SELECT 
+        ms.week_start,
+        e.company,
+        COUNT(
+            CASE WHEN e.hire_date < ms.week_end 
+            AND (e.termination_date IS NULL OR e.termination_date >= ms.week_end) 
+            THEN 1 END
+        ) AS total_employee_end_month,
+        COUNT(
+            CASE WHEN e.hire_date <= ms.week_start 
+            AND (e.termination_date IS NULL OR e.termination_date > ms.week_start) 
+            THEN 1 END
+        ) AS total_employee_init_date,
+        COUNT(
+            CASE WHEN e.hire_date < ms.week_end 
+            AND e.hire_date >= ms.week_start 
+            THEN 1 END
+        ) AS new_hires 
+    FROM 
+        week_series ms 
+    LEFT JOIN 
+        active_employee_compress e ON e.hire_date < ms.week_end 
+    WHERE 
+        e.company NOT IN ('Farmers Select LLC (FS)','Select Services (SS)') 
+    GROUP BY 
+        ms.week_start, e.company
+), total_counts_month AS 
+(
+    SELECT 
+        ms.month_start,
+        e.company,
+        COUNT(
+            CASE WHEN e.hire_date < ms.month_end 
+            AND (e.termination_date IS NULL OR e.termination_date >= ms.month_end) 
+            THEN 1 END
+        ) AS total_employee_end_month,
+        COUNT(
+            CASE WHEN e.hire_date <= ms.month_start 
+            AND (e.termination_date IS NULL OR e.termination_date > ms.month_start) 
+            THEN 1 END
+        ) AS total_employee_init_date,
+        COUNT(
+            CASE WHEN e.hire_date < ms.month_end 
+            AND e.hire_date >= ms.month_start 
+            THEN 1 END
+        ) AS new_hires 
+    FROM 
+        month_series ms 
+    LEFT JOIN 
+        active_employee_compress e ON e.hire_date < ms.month_end 
+    WHERE 
+        e.company NOT IN ('Farmers Select LLC (FS)','Select Services (SS)') 
+    GROUP BY 
+        ms.month_start, e.company
+), kpi_weekly as
+(
+    SELECT 
+        week_start as date,
+        company,
+        CASE WHEN total_employee_init_date > 0 
+        THEN ( (CAST(total_employee_end_month AS double) - CAST(new_hires AS double)) / CAST(total_employee_init_date AS double) ) 
+        ELSE 0 END AS value,
+        'weekly' AS frequency,
+        EXTRACT(month FROM week_start) as month,
+        EXTRACT(year FROM week_start) as year
+    FROM 
+        total_counts_week
+    ORDER BY 
+        week_start  
+), kpi_monthly as
+(
+    SELECT 
+        month_start as date,
+        company,
+        CASE WHEN total_employee_init_date > 0 
+        THEN ( (CAST(total_employee_end_month AS double) - CAST(new_hires AS double)) / CAST(total_employee_init_date AS double) ) 
+        ELSE 0 END AS value,
+        'monthly' AS frequency,
+        EXTRACT(month FROM month_start) as month,
+        EXTRACT(year FROM month_start) as year
+    FROM 
+        total_counts_month
+    ORDER BY 
+        month_start  
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    year desc, month, frequency, date, company;

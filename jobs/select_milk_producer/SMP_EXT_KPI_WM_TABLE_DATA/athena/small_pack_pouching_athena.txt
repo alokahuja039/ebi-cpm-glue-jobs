@@ -1,0 +1,81 @@
+WITH kpi_counts_types_week AS 
+(
+   SELECT
+     date_add('day',-1, date_trunc('week', date_add('day',1, production_date))) semana_inicio
+   , routing_no
+   , SUM(total_eaches_produced) total_eaches_produced
+   , SUM(scheduled_eaches_per_day) total_scheduled_eaches
+   , (SUM(total_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
+   , company
+   FROM
+     kpi_counts_types
+   GROUP BY date_add('day',-1, date_trunc('week', date_add('day',1, production_date))), routing_no, company
+), kpi_counts_types_month as
+(
+   SELECT
+     date_trunc('month', production_date) mes_inicio
+   , routing_no
+   , SUM(total_eaches_produced) total_eaches_produced
+   , SUM(scheduled_eaches_per_day) total_scheduled_eaches
+   , (SUM(total_eaches_produced) / SUM(scheduled_eaches_per_day)) kpi_value
+   , company
+   FROM
+     kpi_counts_types
+   GROUP BY date_trunc('month', production_date), routing_no, company
+), kpi_weekly as
+(
+SELECT
+    date_format(semana_inicio, '%Y-%m-%d') as date,
+    company,
+    SUM(total_eaches_produced)/SUM(total_scheduled_eaches) as value,
+    'weekly' AS frequency,
+    EXTRACT(month FROM semana_inicio) AS month,
+    EXTRACT(year FROM semana_inicio) AS year
+FROM 
+    kpi_counts_types_week 
+WHERE 
+    routing_no in ('POUCH 2','POUCH')
+GROUP BY 
+    semana_inicio, 
+    company,
+    EXTRACT(month FROM semana_inicio),
+    EXTRACT(year FROM semana_inicio)
+), kpi_monthly as
+(
+SELECT
+    date_format(mes_inicio,'%Y-%m-%d') as date,
+    company,
+    SUM(total_eaches_produced)/SUM(total_scheduled_eaches) as value,
+    'month' AS frequency,
+    EXTRACT(month FROM mes_inicio) AS month,
+    EXTRACT(year FROM mes_inicio) AS year
+FROM 
+    kpi_counts_types_month 
+WHERE 
+    routing_no in ('POUCH 2','POUCH')
+GROUP BY 
+    mes_inicio, 
+    company,
+    EXTRACT(month FROM mes_inicio),
+    EXTRACT(year FROM mes_inicio)
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    company, year, month, frequency, date;
+

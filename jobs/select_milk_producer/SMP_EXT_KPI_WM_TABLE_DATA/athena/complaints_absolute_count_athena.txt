@@ -1,0 +1,104 @@
+WITH week_set as (
+    SELECT  DATE(DATE_ADD('day', -1, DATE_TRUNC('week', MIN(created_date)))) AS first_of_week
+    FROM complaints_daily 
+), weeks as
+(
+    SELECT
+        date_format(date_add('week', n, first_of_week),'%Y-%m-%d') AS date
+    FROM
+        week_set
+    CROSS JOIN
+        UNNEST(sequence(0, date_diff('week', first_of_week, CURRENT_DATE))) AS t(n)
+),
+months AS (
+    SELECT DISTINCT date_format(date_trunc('month', created_date), '%Y-%m-%d') as date
+    FROM complaints_daily
+),
+companies AS (
+    SELECT company
+    FROM (VALUES ('MHF'), ('SCS'), ('MHF - NL'), ('MHF - TO')) AS t(company)
+),
+all_week_combinations AS (
+    SELECT w.date, c.company
+    FROM weeks w
+    CROSS JOIN companies c
+),
+all_month_combinations AS (
+    SELECT m.date, c.company
+    FROM months m
+    CROSS JOIN companies c
+),
+complaints_weekly AS (
+    SELECT 
+        awc.date,
+        awc.company,
+        COALESCE(SUM(cd.complaints), 0) as value
+    FROM 
+        all_week_combinations awc
+    LEFT JOIN complaints_daily cd
+        ON date_format(date_add('day',-1, date_trunc('week', date_add('day',1, created_date))), '%Y-%m-%d') = awc.date
+        AND cd.company = awc.company
+        AND cd.category IN ('QUALITY', 'SERVICE')
+    GROUP BY 
+        awc.date, awc.company
+),
+complaints_monthly AS (
+    SELECT 
+        amc.date,
+        amc.company,
+        COALESCE(SUM(cd.complaints), 0) as value
+    FROM 
+        all_month_combinations amc
+    LEFT JOIN complaints_daily cd
+        ON date_format(date_trunc('month', cd.created_date), '%Y-%m-%d') = amc.date
+        AND cd.company = amc.company
+        AND cd.category IN ('QUALITY', 'SERVICE')
+    GROUP BY 
+        amc.date, amc.company
+),
+sum_weekly AS (
+    SELECT
+        date,
+        'MHF' AS company,
+        SUM(value) AS value
+    FROM complaints_weekly
+    WHERE company IN ('MHF','MHF - NL','MHF - TO')
+    GROUP BY date
+),
+sum_monthly AS (
+    SELECT
+        date,
+        'MHF' AS company,
+        SUM(value) AS value
+    FROM complaints_monthly
+    WHERE company IN ('MHF','MHF - NL','MHF - TO')
+    GROUP BY date
+)
+SELECT
+    cw.date,
+    CASE
+      WHEN cw.company = 'MHF' THEN sw.value
+      ELSE cw.value
+    END as value,
+    'weekly' as frequency,
+    CAST(substr(cw.date, 6, 2) AS INTEGER) as month,
+    CAST(substr(cw.date, 1, 4) AS INTEGER) as year,
+    cw.company
+FROM complaints_weekly cw
+LEFT JOIN sum_weekly sw
+  ON cw.date = sw.date AND cw.company = 'MHF'
+UNION ALL
+SELECT
+    cm.date,
+    CASE
+      WHEN cm.company = 'MHF' THEN sm.value
+      ELSE cm.value
+    END as value,
+    'monthly' as frequency,
+    CAST(substr(cm.date, 6, 2) AS INTEGER) as month,
+    CAST(substr(cm.date, 1, 4) AS INTEGER) as year,
+    cm.company
+FROM complaints_monthly cm
+LEFT JOIN sum_monthly sm
+  ON cm.date = sm.date AND cm.company = 'MHF'
+ORDER BY year, month, frequency, date,company;

@@ -1,0 +1,84 @@
+WITH week_set as (
+    SELECT  DATE(DATE_ADD('day', -1, DATE_TRUNC('week', MIN(recruiting_start_date)))) AS first_of_week
+    FROM job_requisition_historical 
+), month_set as (
+    SELECT  DATE(DATE_TRUNC('month', MIN(recruiting_start_date))) AS first_of_month
+    FROM job_requisition_historical 
+), week_series as
+(
+    SELECT
+        date_add('week', n, first_of_week) AS week_start,
+        date_add('week', n + 1, first_of_week) AS week_end
+    FROM
+        week_set
+    CROSS JOIN
+        UNNEST(sequence(0, date_diff('week', first_of_week, CURRENT_DATE))) AS t(n)
+), month_series AS
+(
+    SELECT
+        date_add('month', n, first_of_month) AS month_start,
+        date_add('month', n + 1, first_of_month) AS month_end
+    FROM
+        month_set
+    CROSS JOIN
+        UNNEST(sequence(0, date_diff('month', first_of_month, CURRENT_DATE))) AS t(n)
+), kpi_weekly as
+(
+    SELECT 
+        ws.week_start as date,
+        e.job_requisition_primary_location as company,
+        COUNT(
+            CASE WHEN (e.close_or_fill_date >= ws.week_end OR e.close_or_fill_date IS NULL)
+            AND e.recruiting_start_date < ws.week_end 
+            THEN 1 END
+        ) AS value,
+        'weekly' AS frequency,
+        EXTRACT(month FROM ws.week_start) as month,
+        EXTRACT(year FROM ws.week_start) as year
+    FROM 
+        week_series ws 
+    LEFT JOIN 
+        job_requisition_historical e ON e.recruiting_start_date < ws.week_end 
+    GROUP BY 
+        ws.week_start, 
+        e.job_requisition_primary_location
+), kpi_monthly as
+(
+    SELECT 
+        ws.month_start as date,
+        e.job_requisition_primary_location as company,
+        COUNT(
+            CASE WHEN (e.close_or_fill_date >= ws.month_end OR e.close_or_fill_date IS NULL)
+            AND e.recruiting_start_date < ws.month_end 
+            THEN 1 END
+        ) AS value,
+        'monthly' AS frequency,
+        EXTRACT(month FROM ws.month_start) as month,
+        EXTRACT(year FROM ws.month_start) as year
+    FROM 
+        month_series ws 
+    LEFT JOIN 
+        job_requisition_historical e ON e.recruiting_start_date < ws.month_end 
+    GROUP BY 
+        ws.month_start, 
+        e.job_requisition_primary_location
+)
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_weekly
+UNION ALL
+SELECT
+    date,
+    value,
+    frequency,
+    month,
+    year,
+    company
+FROM kpi_monthly
+ORDER BY
+    year desc, month desc, frequency , date desc, company;
