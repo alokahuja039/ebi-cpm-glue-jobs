@@ -1,6 +1,14 @@
-WITH weeks AS (
-    SELECT DISTINCT date_format(date_add('day',-1, date_trunc('week', date_add('day',1, created_date))), '%Y-%m-%d') as date
-    FROM complaints_daily
+WITH week_set as (
+    SELECT  DATE(DATE_ADD('day', -1, DATE_TRUNC('week', MIN(created_date)))) AS first_of_week
+    FROM complaints_daily 
+), weeks as
+(
+    SELECT
+        date_format(date_add('week', n, first_of_week),'%Y-%m-%d') AS date
+    FROM
+        week_set
+    CROSS JOIN
+        UNNEST(sequence(0, date_diff('week', first_of_week, CURRENT_DATE))) AS t(n)
 ),
 months AS (
     SELECT DISTINCT date_format(date_trunc('month', created_date), '%Y-%m-%d') as date

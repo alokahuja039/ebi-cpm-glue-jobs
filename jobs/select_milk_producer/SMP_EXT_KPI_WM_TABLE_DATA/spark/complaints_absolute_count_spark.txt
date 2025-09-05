@@ -1,6 +1,14 @@
-WITH weeks AS (
-    SELECT DISTINCT date_format(date_add(date_trunc('week', date_add(created_date, 1)), -1), 'yyyy-MM-dd') as date
+WITH week_set as (
+    SELECT DATE_ADD(DATE_TRUNC('week', MIN(created_date)), -1) AS first_of_week
     FROM complaints_daily
+),weeks as
+(
+    SELECT
+    date_format(week_start, 'yyyy-MM-dd') date
+    FROM (
+        SELECT EXPLODE(SEQUENCE(first_of_week, CURRENT_DATE(), INTERVAL 7 DAY)) AS week_start
+        FROM week_set
+    )
 ),
 months AS (
     SELECT DISTINCT date_format(date_trunc('month', created_date), 'yyyy-MM-dd') as date
