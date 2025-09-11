@@ -223,7 +223,7 @@ for information in arr_info:
         companies_for_sql = [company for company in companies_array if company not in ('MHF - NL', 'MHF - TO')]
         companies_for_sql.append('MHF')
     elif information['kpi_table']['kpi_table_name'][:3].lower() in ['mw_','sw_']:
-        companies_for_sql = ['SMP Logistics']
+        companies_for_sql = ['Logistics']
     else:
         companies_for_sql = companies_array
 
