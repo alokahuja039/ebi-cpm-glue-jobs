@@ -1,0 +1,147 @@
+{
+    "tables": [
+
+        {
+            "kpi_table": {
+                "kpi_table_name": "cost_per_pound_of_solids_company",
+                "schema": "smp_pro_kpis",
+                "frequency": "monthly"
+            },
+            "missing_table": {
+                "kpi_table_name": "cost_per_pound_of_solids_weekly",
+                "schema": "smp_core_kpi_file_master",
+                "frequency": "weekly"
+            },
+            "requested_data": {
+                "companies": [],
+                "from": "2024-01-01"
+            },
+            "bucket_data": {
+                "path": "smp/data/KPIS_DATA/",
+                "bucket_name": "ebi-pro-master-data"
+            }
+        },
+        {
+            "kpi_table": {
+                "kpi_table_name": "schedule_adherence_company",
+                "schema": "smp_pro_kpis",
+                "frequency": "weekly"
+            },
+            "missing_table": {
+                "kpi_table_name": "schedule_adherence_monthly",
+                "schema": "smp_core_kpi_file_master",
+                "frequency": "monthly"
+            },
+            "requested_data": {
+                "companies": [],
+                "from": "2024-01-01"
+            },
+            "bucket_data": {
+                "path": "smp/data/KPIS_DATA/",
+                "bucket_name": "ebi-pro-master-data"
+            }
+        },
+
+         {
+            "kpi_table": {
+                "kpi_table_name": "cost_per_cwt_company",
+                "schema": "smp_pro_kpis",
+                "frequency": "monthly"
+            },
+            "missing_table": {
+                "kpi_table_name": "cost_per_cwt_weekly",
+                "schema": "smp_core_kpi_file_master",
+                "frequency": "weekly"
+            },
+            "requested_data": {
+                "companies": [],
+                "from": "2024-01-01"
+            },
+            "bucket_data": {
+                "path": "smp/data/KPIS_DATA/",
+                "bucket_name": "ebi-pro-master-data"
+            }
+        },
+         {
+            "kpi_table": {
+                "kpi_table_name": "customer_order_in_full_company",
+                "schema": "smp_pro_kpis",
+                "frequency": "weekly"
+            },
+            "missing_table": {
+                "kpi_table_name": "customer_order_in_full_monthly",
+                "schema": "smp_core_kpi_file_master",
+                "frequency": "monthly"
+            },
+            "requested_data": {
+                "companies": [],
+                "from": "2024-01-01"
+            },
+            "bucket_data": {
+                "path": "smp/data/KPIS_DATA/",
+                "bucket_name": "ebi-pro-master-data"
+            }
+        },
+        {
+            "kpi_table": {
+                "kpi_table_name": "lbs_milk_processed_labor_hour_company",
+                "schema": "smp_pro_kpis",
+                "frequency": "weekly"
+            },
+            "missing_table": {
+                "kpi_table_name": "lbs_milk_processed_labor_hour_monthly",
+                "schema": "smp_core_kpi_file_master",
+                "frequency": "monthly"
+            },
+            "requested_data": {
+                "companies": [],
+                "from": "2024-01-01"
+            },
+            "bucket_data": {
+                "path": "smp/data/KPIS_DATA/",
+                "bucket_name": "ebi-pro-master-data"
+            }
+        },
+         {
+            "kpi_table": {
+                "kpi_table_name": "recall_count_company",
+                "schema": "smp_pro_kpis",
+                "frequency": "weekly"
+            },
+            "missing_table": {
+                "kpi_table_name": "recall_count_monthly",
+                "schema": "smp_core_kpi_file_master",
+                "frequency": "monthly"
+            },
+            "requested_data": {
+                "companies": [],
+                "from": "2024-01-01"
+            },
+            "bucket_data": {
+                "path": "smp/data/KPIS_DATA/",
+                "bucket_name": "ebi-pro-master-data"
+            }
+        },
+        {
+            "kpi_table": {
+                "kpi_table_name": "withdrawal_count_company",
+                "schema": "smp_pro_kpis",
+                "frequency": "weekly"
+            },
+            "missing_table": {
+                "kpi_table_name": "withdrawal_count_monthly",
+                "schema": "smp_core_kpi_file_master",
+                "frequency": "monthly"
+            },
+            "requested_data": {
+                "companies": [],
+                "from": "2024-01-01"
+            },
+            "bucket_data": {
+                "path": "smp/data/KPIS_DATA/",
+                "bucket_name": "ebi-pro-master-data"
+            }
+        }
+    ]
+
+}
